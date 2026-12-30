@@ -1,2 +1,344 @@
-/* Global CSS */
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/*  Zetta design tokens                                                */
+/*  Single source of truth for colour, type and radii.                 */
+/* ------------------------------------------------------------------ */
+
+@theme inline {
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", monospace;
+  --font-billboard: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+  --font-black: var(--font-archivo-black), Impact, sans-serif;
+}
+
+@theme {
+  /* Surfaces */
+  --color-paper: #f5f2ec;
+  --color-paper-deep: #ebe6dc;
+  --color-paper-soft: #faf8f4;
+  --color-card: #ffffff;
+
+  /* Ink */
+  --color-ink: #0c0c0d;
+  --color-ink-soft: #2c2a27;
+  --color-muted: #6f6b64;
+  --color-faint: #9b968d;
+
+  /* Night surfaces (cinema cards, dark sections) */
+  --color-night: #09090a;
+  --color-night-2: #121214;
+  --color-night-3: #1a1a1d;
+  --color-night-line: #26262a;
+  --color-night-muted: #9c9a95;
+
+  /* Lines */
+  --color-line: #e1dcd2;
+  --color-line-strong: #cfc9bd;
+
+  /* Signal accent — used sparingly */
+  --color-accent: #ff4a1f;
+  --color-accent-deep: #c9320e;
+  --color-accent-soft: #ffe4da;
+
+  /* Support */
+  --color-positive: #1e8e5a;
+  --color-positive-soft: #dff3e8;
+  --color-warning: #9a6400;
+  --color-warning-soft: #fbeed2;
+
+  /* Radii */
+  --radius-card: 28px;
+  --radius-panel: 20px;
+
+  /* Motion */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* Typography scale helpers */
+  --text-eyebrow: 0.6875rem;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Base                                                               */
+/* ------------------------------------------------------------------ */
+
+@layer base {
+  * {
+    border-color: var(--color-line);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 6.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01" on, "cv05" on;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: #fff;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  video {
+    display: block;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Shared utilities                                                   */
+/* ------------------------------------------------------------------ */
+
+.shell {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: clamp(1.25rem, 4vw, 2.5rem);
+}
+
+.shell-wide {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 2rem);
+}
+
+/* Film grain — very low opacity, sits over dark stages */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+
+/* Subtle paper grain for light surfaces */
+.paper-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Hairline grid backdrop */
+.bg-blueprint {
+  background-image:
+    linear-gradient(to right, rgba(12, 12, 13, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(12, 12, 13, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.bg-blueprint-dark {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Marquee for the style strip */
+@keyframes zetta-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: zetta-marquee 38s linear infinite;
+}
+
+.marquee-mask {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+/* Signal pulse used in the local pipeline diagram */
+@keyframes zetta-pipeline {
+  0% {
+    top: 20px;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 50px);
+    opacity: 0;
+  }
+}
+
+.pipeline-pulse {
+  position: absolute;
+  left: 15px;
+  top: 20px;
+  z-index: 10;
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 4px rgba(255, 74, 31, 0.2), 0 0 16px rgba(255, 74, 31, 0.65);
+  animation: zetta-pipeline 6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pipeline-pulse {
+    animation: none;
+    top: 22px;
+    opacity: 0.9;
+  }
+}
+
+/* Studio scrollbars */
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cfc9bd transparent;
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background: #cfc9bd;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Range inputs in Studio */
+input[type="range"].zetta-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"].zetta-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #d8d2c7;
+}
+
+input[type="range"].zetta-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #d8d2c7;
+}
+
+input[type="range"].zetta-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 14px;
+  margin-top: -5px;
+  border-radius: 999px;
+  background: #0c0c0d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+input[type="range"].zetta-range::-moz-range-thumb {
+  height: 14px;
+  width: 14px;
+  border-radius: 999px;
+  background: #0c0c0d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+input[type="range"].zetta-range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+input[type="range"].zetta-range-dark::-webkit-slider-runnable-track {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+input[type="range"].zetta-range-dark::-moz-range-track {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+input[type="color"].zetta-color {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: 1px solid var(--color-line-strong);
+  border-radius: 10px;
+  width: 100%;
+  height: 36px;
+  background: transparent;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+input[type="color"].zetta-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"].zetta-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 9px;
+}
+
+input[type="color"].zetta-color::-moz-color-swatch {
+  border: none;
+  border-radius: 9px;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Motion preferences                                                 */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

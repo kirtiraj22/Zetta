@@ -1,1 +1,468 @@
-export const store={}
+"use client";
+
+import { useCallback, useSyncExternalStore } from "react";
+import type {
+  Transcript,
+  TranscriptSegment,
+  TranscriptWord,
+} from "@/features/rendering/contracts";
+import {
+  MAX_CAPTION_CHARS,
+  MAX_EMPHASIS_WORDS,
+} from "@/features/styles/billboard";
+import { clamp, isRecord } from "@/lib/utils";
+import {
+  ASPECT_OPTIONS,
+  DEFAULT_PROJECT,
+  FONT_OPTIONS,
+  MAX_SCRIPT_CHARS,
+  PALETTE_PRESETS,
+  PROJECT_STORAGE_KEY,
+  findPresetByColors,
+  paletteFromPreset,
+} from "./constants";
+import type {
+  AspectRatioId,
+  FontId,
+  FrameRate,
+  OutputSettings,
+  PalettePresetId,
+  PaletteSettings,
+  PhraseEdit,
+  PhraseMode,
+  ResolutionId,
+  StudioProject,
+  TranscriptSource,
+  TypographySettings,
+} from "./types";
+
+/* ------------------------------------------------------------------ */
+/*  Tiny external store                                                */
+/*  The draft lives outside React so the Studio reads it through       */
+/*  useSyncExternalStore with a server snapshot for clean hydration.   */
+/* ------------------------------------------------------------------ */
+
+export type SaveStatus = "saved" | "unavailable";
+
+let cachedProject: StudioProject | null = null;
+let cachedSaveStatus: SaveStatus = "saved";
+const listeners = new Set<() => void>();
+const noopSubscribe = () => () => {};
+
+function emit() {
+  for (const listener of listeners) listener();
+}
+
+function isHexColor(value: unknown): value is string {
+  return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value);
+}
+
+/** Normalise newlines and cap length so persisted drafts stay predictable. */
+export function normalizeScript(value: string): string {
+  return value.replace(/\r\n?/g, "\n").slice(0, MAX_SCRIPT_CHARS);
+}
+
+function nonNegativeNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.round(value)
+    : null;
+}
+
+function normalizeWord(raw: unknown): TranscriptWord | null {
+  if (!isRecord(raw) || typeof raw.text !== "string") return null;
+  const text = raw.text.trim().slice(0, 80);
+  if (!text) return null;
+  const startMs = nonNegativeNumber(raw.startMs);
+  const rawEnd = nonNegativeNumber(raw.endMs);
+  if (startMs === null || rawEnd === null) return null;
+  const endMs = Math.max(startMs, rawEnd);
+  const confidence =
+    typeof raw.confidence === "number" &&
+    Number.isFinite(raw.confidence) &&
+    raw.confidence >= 0 &&
+    raw.confidence <= 1
+      ? Math.round(raw.confidence * 10000) / 10000
+      : undefined;
+  return {
+    text,
+    startMs,
+    endMs,
+    ...(confidence !== undefined ? { confidence } : {}),
+  };
+}
+
+/** Validate a persisted transcript so malformed localStorage cannot break planning. */
+export function normalizeTranscript(raw: unknown): Transcript | null {
+  if (!isRecord(raw)) return null;
+  const language =
+    typeof raw.language === "string" && raw.language.trim()
+      ? raw.language.trim().slice(0, 24)
+      : "en";
+  const model =
+    typeof raw.model === "string" && raw.model.trim()
+      ? raw.model.trim().slice(0, 80)
+      : "unknown";
+  if (!Array.isArray(raw.segments)) return null;
+
+  const segments: TranscriptSegment[] = [];
+  let wordCount = 0;
+  const MAX_SEGMENTS = 800;
+  const MAX_WORDS = 4000;
+
+  for (const rawSegment of raw.segments) {
+    if (segments.length >= MAX_SEGMENTS || wordCount >= MAX_WORDS) break;
+    if (!isRecord(rawSegment) || typeof rawSegment.text !== "string") continue;
+    const text = rawSegment.text.trim().slice(0, 500);
+    if (!text) continue;
+    const startMs = nonNegativeNumber(rawSegment.startMs);
+    const rawEnd = nonNegativeNumber(rawSegment.endMs);
+    if (startMs === null || rawEnd === null) continue;
+    const endMs = Math.max(startMs, rawEnd);
+
+    const words: TranscriptWord[] = [];
+    if (Array.isArray(rawSegment.words)) {
+      for (const rawWord of rawSegment.words) {
+        if (wordCount + words.length >= MAX_WORDS) break;
+        const word = normalizeWord(rawWord);
+        if (word) words.push(word);
+      }
+    }
+    wordCount += words.length;
+    const id =
+      typeof rawSegment.id === "string" && rawSegment.id.trim()
+        ? rawSegment.id.trim().slice(0, 64)
+        : `segment-${String(segments.length + 1).padStart(2, "0")}`;
+    segments.push({ id, text, startMs, endMs, words });
+  }
+
+  if (segments.length === 0) return null;
+  return { language, model, segments };
+}
+
+export function normalizeTranscriptSource(raw: unknown): TranscriptSource | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.key !== "string" || typeof raw.fileName !== "string") return null;
+  const key = raw.key.trim().slice(0, 512);
+  const fileName = raw.fileName.trim().slice(0, 200);
+  if (!key || !fileName) return null;
+  return { key, fileName };
+}
+
+export function normalizePhraseEdit(raw: unknown): PhraseEdit | null {
+  if (!isRecord(raw)) return null;
+  const edit: PhraseEdit = {};
+
+  if (typeof raw.text === "string") {
+    const text = raw.text.replace(/\s+/g, " ").trim().slice(0, MAX_CAPTION_CHARS);
+    if (text) edit.text = text;
+  }
+
+  if (Array.isArray(raw.emphasis)) {
+    const seen = new Set<string>();
+    const emphasis: string[] = [];
+    for (const value of raw.emphasis) {
+      if (typeof value !== "string") continue;
+      const token = value.trim().replace(/^\*+|\*+$/g, "").slice(0, 48);
+      if (!token) continue;
+      const key = token.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      emphasis.push(token);
+      if (emphasis.length >= MAX_EMPHASIS_WORDS) break;
+    }
+    if (emphasis.length > 0) edit.emphasis = emphasis;
+  }
+
+  return edit.text !== undefined || edit.emphasis !== undefined ? edit : null;
+}
+
+export function normalizePhraseEdits(raw: unknown): Record<string, PhraseEdit> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, PhraseEdit> = {};
+  let count = 0;
+  for (const [phraseId, value] of Object.entries(raw)) {
+    if (count >= 600) break;
+    if (!/^phrase-\d+$/.test(phraseId)) continue;
+    const edit = normalizePhraseEdit(value);
+    if (!edit) continue;
+    result[phraseId] = edit;
+    count += 1;
+  }
+  return result;
+}
+
+function normalizePhraseMode(raw: unknown): PhraseMode {
+  return raw === "manual" ? "manual" : "auto";
+}
+
+/** Validate anything read from storage and merge it over safe defaults. */
+export function normalizeProject(raw: unknown): StudioProject {
+  if (!isRecord(raw)) return DEFAULT_PROJECT;
+  const base = DEFAULT_PROJECT;
+
+  const name =
+    typeof raw.name === "string" && raw.name.trim().length > 0
+      ? raw.name.trim().slice(0, 64)
+      : base.name;
+
+  const typographyRaw = isRecord(raw.typography) ? raw.typography : {};
+  const fontId = FONT_OPTIONS.some((font) => font.id === typographyRaw.fontId)
+    ? (typographyRaw.fontId as FontId)
+    : base.typography.fontId;
+  const typography: TypographySettings = {
+    fontId,
+    uppercase:
+      typeof typographyRaw.uppercase === "boolean" ? typographyRaw.uppercase : base.typography.uppercase,
+    scale:
+      typeof typographyRaw.scale === "number" && Number.isFinite(typographyRaw.scale)
+        ? clamp(typographyRaw.scale, 0.8, 1.2)
+        : base.typography.scale,
+  };
+
+  const paletteRaw = isRecord(raw.palette) ? raw.palette : {};
+  const colors = {
+    background: isHexColor(paletteRaw.background) ? paletteRaw.background : base.palette.background,
+    foreground: isHexColor(paletteRaw.foreground) ? paletteRaw.foreground : base.palette.foreground,
+    accent: isHexColor(paletteRaw.accent) ? paletteRaw.accent : base.palette.accent,
+  };
+  const matchedPreset = findPresetByColors(colors);
+  const palette: PaletteSettings = {
+    ...colors,
+    presetId: matchedPreset ? matchedPreset.id : "custom",
+  };
+
+  const outputRaw = isRecord(raw.output) ? raw.output : {};
+  const aspect = ASPECT_OPTIONS.some((option) => option.id === outputRaw.aspect)
+    ? (outputRaw.aspect as AspectRatioId)
+    : base.output.aspect;
+  const resolution: ResolutionId =
+    outputRaw.resolution === "1080p" || outputRaw.resolution === "720p"
+      ? outputRaw.resolution
+      : base.output.resolution;
+  const fps: FrameRate = outputRaw.fps === 60 ? 60 : 30;
+
+  const output: OutputSettings = {
+    aspect,
+    resolution,
+    fps,
+    container: "mp4",
+  };
+
+  const script = typeof raw.script === "string" ? normalizeScript(raw.script) : base.script;
+  const transcript = normalizeTranscript(raw.transcript);
+  const transcriptSource = transcript ? normalizeTranscriptSource(raw.transcriptSource) : null;
+  const phraseEdits = transcript ? normalizePhraseEdits(raw.phraseEdits) : {};
+
+  return {
+    version: 1,
+    name,
+    styleId: "billboard",
+    typography,
+    palette,
+    output,
+    overlayEnabled: typeof raw.overlayEnabled === "boolean" ? raw.overlayEnabled : base.overlayEnabled,
+    script,
+    transcript,
+    transcriptSource,
+    phraseEdits,
+    phraseMode: normalizePhraseMode(raw.phraseMode),
+  };
+}
+
+function loadProject(): StudioProject {
+  if (cachedProject) return cachedProject;
+  if (typeof window === "undefined") return DEFAULT_PROJECT;
+
+  try {
+    const stored = window.localStorage.getItem(PROJECT_STORAGE_KEY);
+    cachedProject = stored ? normalizeProject(JSON.parse(stored) as unknown) : DEFAULT_PROJECT;
+  } catch {
+    cachedProject = DEFAULT_PROJECT;
+    cachedSaveStatus = "unavailable";
+  }
+  return cachedProject;
+}
+
+function persistProject(project: StudioProject) {
+  try {
+    window.localStorage.setItem(PROJECT_STORAGE_KEY, JSON.stringify(project));
+    cachedSaveStatus = "saved";
+  } catch {
+    cachedSaveStatus = "unavailable";
+  }
+}
+
+function updateProject(updater: (project: StudioProject) => StudioProject) {
+  cachedProject = updater(loadProject());
+  if (typeof window !== "undefined") persistProject(cachedProject);
+  emit();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== PROJECT_STORAGE_KEY) return;
+    cachedProject = null;
+    loadProject();
+    listener();
+  };
+
+  if (typeof window !== "undefined") window.addEventListener("storage", onStorage);
+
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== "undefined") window.removeEventListener("storage", onStorage);
+  };
+}
+
+const getProjectSnapshot = () => loadProject();
+const getProjectServerSnapshot = () => DEFAULT_PROJECT;
+const getSaveStatusSnapshot = () => {
+  // Ensures the project has been read and any storage failure recorded.
+  if (typeof window !== "undefined") loadProject();
+  return cachedSaveStatus;
+};
+const getSaveStatusServerSnapshot = (): SaveStatus => "saved";
+const getHydratedSnapshot = () => true;
+const getHydratedServerSnapshot = () => false;
+
+/* ------------------------------------------------------------------ */
+/*  Public hook                                                        */
+/* ------------------------------------------------------------------ */
+
+export function useStudioProject() {
+  const project = useSyncExternalStore(subscribe, getProjectSnapshot, getProjectServerSnapshot);
+  const saveStatus = useSyncExternalStore(subscribe, getSaveStatusSnapshot, getSaveStatusServerSnapshot);
+  const hydrated = useSyncExternalStore(noopSubscribe, getHydratedSnapshot, getHydratedServerSnapshot);
+
+  const setName = useCallback((name: string) => {
+    updateProject((current) => ({ ...current, name: name.slice(0, 64) }));
+  }, []);
+
+  const updateTypography = useCallback((patch: Partial<TypographySettings>) => {
+    updateProject((current) => {
+      const next = { ...current.typography, ...patch };
+      next.scale = clamp(next.scale, 0.8, 1.2);
+      return { ...current, typography: next };
+    });
+  }, []);
+
+  const updatePalette = useCallback((patch: Partial<Omit<PaletteSettings, "presetId">>) => {
+    updateProject((current) => {
+      const merged = { ...current.palette, ...patch };
+      const preset = findPresetByColors(merged);
+      const presetId: PalettePresetId = preset ? preset.id : "custom";
+      return { ...current, palette: { ...merged, presetId } };
+    });
+  }, []);
+
+  const applyPalettePreset = useCallback((presetId: PalettePresetId) => {
+    const preset = PALETTE_PRESETS.find((item) => item.id === presetId);
+    if (!preset) return;
+    updateProject((current) => ({ ...current, palette: paletteFromPreset(preset) }));
+  }, []);
+
+  const updateOutput = useCallback((patch: Partial<OutputSettings>) => {
+    updateProject((current) => ({ ...current, output: { ...current.output, ...patch, container: "mp4" } }));
+  }, []);
+
+  const setOverlayEnabled = useCallback((overlayEnabled: boolean) => {
+    updateProject((current) => ({ ...current, overlayEnabled }));
+  }, []);
+
+  const setScript = useCallback((script: string) => {
+    updateProject((current) => ({ ...current, script: normalizeScript(script) }));
+  }, []);
+
+  const applyTranscript = useCallback(
+    (transcript: Transcript, source: TranscriptSource) => {
+      updateProject((current) => ({
+        ...current,
+        transcript,
+        transcriptSource: source,
+        phraseEdits: {},
+        phraseMode: "auto",
+      }));
+    },
+    [],
+  );
+
+  const clearTranscript = useCallback(() => {
+    updateProject((current) => {
+      if (
+        current.transcript === null &&
+        current.transcriptSource === null &&
+        Object.keys(current.phraseEdits).length === 0
+      ) {
+        return current;
+      }
+      return { ...current, transcript: null, transcriptSource: null, phraseEdits: {} };
+    });
+  }, []);
+
+  const setPhraseEdit = useCallback((phraseId: string, edit: PhraseEdit | null) => {
+    if (!/^phrase-\d+$/.test(phraseId)) return;
+    updateProject((current) => {
+      const next = { ...current.phraseEdits };
+      if (edit === null) {
+        if (!(phraseId in next)) return current;
+        delete next[phraseId];
+        return { ...current, phraseEdits: next };
+      }
+      const normalized = normalizePhraseEdit(edit);
+      if (!normalized) {
+        if (!(phraseId in next)) return current;
+        delete next[phraseId];
+      } else {
+        next[phraseId] = normalized;
+      }
+      return { ...current, phraseEdits: next };
+    });
+  }, []);
+
+  const clearPhraseEdits = useCallback(() => {
+    updateProject((current) =>
+      Object.keys(current.phraseEdits).length === 0
+        ? current
+        : { ...current, phraseEdits: {} },
+    );
+  }, []);
+
+  const setPhraseMode = useCallback((phraseMode: PhraseMode) => {
+    updateProject((current) =>
+      current.phraseMode === phraseMode ? current : { ...current, phraseMode },
+    );
+  }, []);
+
+  const resetProject = useCallback(() => {
+    cachedProject = {
+      ...DEFAULT_PROJECT,
+      typography: { ...DEFAULT_PROJECT.typography },
+      palette: { ...DEFAULT_PROJECT.palette },
+      output: { ...DEFAULT_PROJECT.output },
+      phraseEdits: {},
+    };
+    if (typeof window !== "undefined") persistProject(cachedProject);
+    emit();
+  }, []);
+
+  return {
+    project,
+    hydrated,
+    saveStatus,
+    setName,
+    updateTypography,
+    updatePalette,
+    applyPalettePreset,
+    updateOutput,
+    setOverlayEnabled,
+    setScript,
+    applyTranscript,
+    clearTranscript,
+    setPhraseEdit,
+    clearPhraseEdits,
+    setPhraseMode,
+    resetProject,
+  };
+}
