@@ -209,7 +209,7 @@ function buildFinalGraph({
   // 3. Burn ASS typography + motion layers.
   const escapedAss = escapeFilterPath(assPath);
   const escapedFonts = escapeFilterPath(fontsDir);
-  chains.push(`[moved]ass=filename='${escapedAss}':fontsdir='${escapedFonts}'[subbed]`);
+  chains.push(`[moved]ass=filename='${escapedAss}':fontsdir='${escapedFonts}',setsar=1[subbed]`);
   chains.push("[subbed]format=yuv420p[vout]");
 
   // 4. Mix speech + procedural sound score.

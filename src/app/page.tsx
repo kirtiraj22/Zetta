@@ -2,7 +2,7 @@ import { Navbar } from "@/components/marketing/Navbar";
 import { Hero } from "@/components/marketing/Hero";
 import { StatementReveal } from "@/components/marketing/StatementReveal";
 import { LayersBand } from "@/components/marketing/LayersBand";
-import { BillboardShowcase } from "@/components/marketing/BillboardShowcase";
+import { StyleGallery } from "@/components/marketing/StyleGallery";
 import { Workflow } from "@/components/marketing/Workflow";
 import { LocalFirst } from "@/components/marketing/LocalFirst";
 import { BuildStatus } from "@/components/marketing/BuildStatus";
@@ -19,7 +19,7 @@ export default function HomePage() {
         <Hero />
         <StatementReveal />
         <LayersBand />
-        <BillboardShowcase />
+        <StyleGallery />
         <Workflow />
         <LocalFirst />
         <BuildStatus />

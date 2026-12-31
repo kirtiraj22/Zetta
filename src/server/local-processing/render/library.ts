@@ -74,7 +74,7 @@ export async function listRenderRecords(): Promise<RenderRecord[]> {
   } catch {
     return [];
   }
-  const entries = await readdir(dir);
+  const entries = await readdir(/* turbopackIgnore: true */ dir);
   const records: RenderRecord[] = [];
   for (const entry of entries) {
     if (!entry.endsWith(".json") || entry.startsWith(".")) continue;

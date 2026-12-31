@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     template: "%s · Zetta",
   },
   description:
-    "Zetta turns plain talking-head footage into cinematic short-form: oversized type behind the speaker, kinetic captions and camera moves — composed and rendered on your own machine.",
+    "Zetta turns raw talking-head footage into finished styled shorts. Five editing recipes — Billboard, Eclipse, Layercut, Afterglow and Gridlock — compose cuts, type, grade, motion and sound into a real MP4 rendered on your own machine.",
   applicationName: "Zetta",
   keywords: [
     "video editor",
@@ -62,14 +62,20 @@ export const metadata: Metadata = {
     "talking head",
     "kinetic typography",
     "local-first",
+    "local video renderer",
+    "FFmpeg",
     "Billboard",
+    "Eclipse",
+    "Layercut",
+    "Afterglow",
+    "Gridlock",
   ],
   openGraph: {
     type: "website",
     siteName: "Zetta",
     title: "Zetta — Set your words in lights",
     description:
-      "Cinematic short-form from ordinary talking-head footage. Oversized type, kinetic captions and camera moves, rendered locally.",
+      "Five designed editing recipes that turn raw footage into finished MP4 shorts, rendered locally on your own machine.",
     url: "/",
     images: [{ url: "/og.png", width: 1200, height: 630, alt: "Zetta — Set your words in lights." }],
   },
@@ -77,7 +83,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Zetta — Set your words in lights",
     description:
-      "Cinematic short-form from ordinary talking-head footage — composed and rendered on your machine.",
+      "Raw clip in, finished styled MP4 out — five editing recipes rendered locally on your machine.",
     images: ["/og.png"],
   },
 };
