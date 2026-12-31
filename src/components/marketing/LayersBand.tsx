@@ -161,35 +161,35 @@ const LAYERS: readonly Layer[] = [
   {
     index: "01",
     title: "Cut",
-    description: "Dead air, breaths and retakes — gone.",
+    description: "Dead air, breaths and silent gaps — trimmed automatically.",
     icon: Scissors,
     art: <CutArt />,
   },
   {
     index: "02",
     title: "Type",
-    description: "One oversized word, set behind the speaker.",
+    description: "Display type, captions and graphics composed to the recipe.",
     icon: TypeIcon,
     art: <TypeArt />,
   },
   {
     index: "03",
     title: "Motion",
-    description: "Lead captions and outline echoes on the beat.",
+    description: "Word pops, pull quotes and cards timed to each phrase.",
     icon: Wand2,
     art: <MotionArt />,
   },
   {
     index: "04",
     title: "Camera",
-    description: "Slow push-ins and beat-synced re-frames.",
+    description: "Slow pushes, drifts and hard snaps per style.",
     icon: Camera,
     art: <CameraArt />,
   },
   {
     index: "05",
     title: "Sound",
-    description: "Low impacts, whooshes and a ducked bed.",
+    description: "Procedural hits, ticks and tones mixed under the voice.",
     icon: Volume2,
     art: <SoundArt />,
   },
@@ -204,7 +204,7 @@ const SYSTEM_PIECES = [
 
 export function LayersBand() {
   return (
-    <section aria-label="The five layers of a Billboard edit" className="pb-16 sm:pb-24">
+    <section aria-label="The five layers of every Zetta edit" className="pb-16 sm:pb-24">
       <Container>
         <div className="grain relative overflow-hidden rounded-[28px] bg-night p-4 text-paper sm:rounded-[34px] sm:p-6 lg:p-8">
           <div
@@ -221,7 +221,7 @@ export function LayersBand() {
                 <Layers className="size-4" />
               </span>
               <p className="text-[15px] font-medium tracking-[-0.01em] text-paper">
-                What goes into every short.
+                What goes into every generated short.
               </p>
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-paper/65">
@@ -262,7 +262,7 @@ export function LayersBand() {
 
           <div className="relative mt-7 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-accent px-5 py-4 text-ink">
             <p className="text-[14px] font-medium tracking-[-0.01em]">
-              Every Billboard edit builds all five from one raw clip.
+              Every style builds all five from one raw clip and renders them in one FFmpeg pass.
             </p>
             <p className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink/70 lg:block">
               Cut / Type / Motion / Camera / Sound

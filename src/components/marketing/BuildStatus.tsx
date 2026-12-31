@@ -6,23 +6,23 @@ const PILLARS = [
   {
     icon: Shapes,
     title: "Style packs, not presets",
-    status: "In design",
+    status: "Live",
     description:
-      "Each look is a versioned recipe — type rules, palette slots, timing and camera moves stored as data. Billboard is the first; Layercut and later styles plug into the same renderer.",
+      "Every look is a versioned recipe — typography, palette, phrase planner, pacing, cuts, grade, motion and procedural sound stored as data. Five are live now: Billboard, Eclipse, Layercut, Afterglow and Gridlock.",
   },
   {
     icon: ListTree,
     title: "A deterministic timeline",
-    status: "Planned",
+    status: "Live",
     description:
-      "Your draft compiles to a readable timeline spec. The FFmpeg engine consumes it frame-accurately, so the same project renders the same way every time — and changing one word re-renders only what moved.",
+      "Your draft compiles into a deterministic render plan with a content hash. The FFmpeg engine consumes it in one pass, so the same project produces the same cut and unchanged renders can be reused from cache.",
   },
   {
     icon: Bot,
     title: "One project core, two doors",
     status: "Planned",
     description:
-      "The Studio and a future MCP server call the same project operations. An agent can import, trim, set type and render exactly what you could click yourself — no separate automation path to keep in sync.",
+      "The Studio and a future MCP server will call the same project operations. An agent will import, trim, style and render exactly what you could click yourself — no separate automation path to keep in sync.",
   },
   {
     icon: KeyRound,
@@ -46,8 +46,8 @@ export function BuildStatus() {
             </h2>
           </div>
           <p className="max-w-[380px] text-[16px] leading-relaxed text-muted lg:pb-1.5">
-            Zetta is more than a landing page and a preview. Here is the foundation being laid —
-            and exactly what is live versus still being built.
+            The renderer, recipes and Studio are working software. Here is what ships in this
+            build, and exactly what is still on the bench.
           </p>
         </div>
 
@@ -69,7 +69,7 @@ export function BuildStatus() {
                     <h3 className="text-[17px] font-medium leading-tight tracking-[-0.025em] text-ink">
                       {pillar.title}
                     </h3>
-                    <Badge tone={pillar.status === "In design" ? "accent" : "planned"}>
+                    <Badge tone={pillar.status === "Live" ? "live" : "planned"}>
                       {pillar.status}
                     </Badge>
                   </div>
@@ -93,7 +93,7 @@ export function BuildStatus() {
                 </h3>
               </div>
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-paper/40">
-                v0.1
+                v0.2
               </span>
             </div>
 

@@ -42,8 +42,9 @@ export function Navbar() {
         <div className="shell flex h-9 items-center justify-center gap-2 text-center text-[12px] leading-none">
           <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
           <span className="truncate text-paper/85">
-            <span className="font-medium text-paper">Zetta Studio 0.1</span> is live in your browser
-            <span className="hidden md:inline"> — import a clip, shape the look, nothing uploads.</span>
+            <span className="font-medium text-paper">Zetta 0.2</span> — five styles &amp; real local MP4
+            renders
+            <span className="hidden md:inline"> · import a clip, pick a look, nothing hits a cloud.</span>
           </span>
           <Link
             href="/studio"
