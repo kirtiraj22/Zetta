@@ -1,8 +1,8 @@
 # Zetta
 
-**Set your words in lights.** Zetta is a local-first, AI-assisted editing tool for cinematic short-form video. Its first signature look, **Billboard**, sets oversized type behind the speaker with kinetic lead captions and a slow camera push.
+**Set your words in lights.** Zetta is a local-first short-form video studio: import raw talking-head footage, choose one of five designed editing recipes, and render a finished, styled MP4 on your own machine.
 
-This repository is the **Foundation 0.1** build with a working **local transcription** milestone. Import a talking-head clip in the Studio and it runs on-device Whisper (via CPU `whisper.cpp`), turns the real word timestamps into an editable Billboard phrase edit, and shows it in the live preview. The local FFmpeg render engine, MP4 export, speaker segmentation, MCP server, paid licensing and app downloads are still planned and labelled as such throughout the UI.
+Zetta Studio 0.2 ships five live recipes — **Billboard**, **Eclipse**, **Layercut**, **Afterglow** and **Gridlock** — plus local Whisper transcription, a real single-pass FFmpeg renderer, and a local output shelf with playback and download. It is deliberately automatic first: pick a style and Generate; manual type, colour, phrase and output controls are optional fine-tunes.
 
 ## Run it
 
@@ -11,113 +11,131 @@ npm install
 npm run dev
 ```
 
-- Landing page: <http://localhost:3000>
-- Studio: <http://localhost:3000/studio>
+- Marketing site: <http://localhost:3000>
+- Five-style catalog: <http://localhost:3000/styles>
+- Studio: <http://localhost:3000/studio> (deep links: `/studio?style=eclipse`)
+- Local output library: <http://localhost:3000/renders>
 
 ```bash
 npm run build      # production build
 npm run start      # serve the production build
 npm run lint       # ESLint
 npm run typecheck  # tsc --noEmit
-npm run test       # Vitest unit suite (10 files, 87 tests)
+npm run test       # Vitest suite
 npm run check      # lint + typecheck + test
 ```
 
-Copy `.env.example` to `.env.local` if you want to override `NEXT_PUBLIC_SITE_URL` or the local transcription paths and resources.
+Copy `.env.example` to `.env.local` if you want to override `NEXT_PUBLIC_SITE_URL`, `ZETTA_DATA_DIR`, `FFMPEG_PATH` or the local Whisper paths.
+
+## What is live
+
+### Five complete editing recipes
+
+Every recipe has its own typography defaults, palette, phrase planner, cut pacing, ASS compositing, FFmpeg grade/camera treatment and procedural sound bed. They are defined once in `src/features/styles/` and consumed by the Studio picker, browser preview, render planner, renderer and marketing catalog.
+
+| Style | Direction | Default look |
+| --- | --- | --- |
+| **Billboard** | Oversized word behind the speaker, lead caption, slow camera push | Anton · Ember |
+| **Eclipse** | Cobalt slam type, serif accent, word-pop caption, drifting marquee | Archivo Black · Cobalt |
+| **Layercut** | Editorial cards, checklist rows, index rail, serif pull word | Archivo Black · Lime |
+| **Afterglow** | Warm letterboxed film look, full-frame serif pull quotes, calm captions | Instrument Serif · Dusk |
+| **Gridlock** | Bone-paper brutalist grid, numbered cells, condensed type, hard cuts | Anton · Bone |
+
+Defaults render 9:16 at 720p / 30 fps; 1080p, 4:5, 1:1, 16:9 and 60 fps are selectable. 720p is the default because rendering runs on local CPU.
+
+### Automatic local workflow
+
+1. **Import** — choose or drop a video. It previews from a browser object URL.
+2. **Pick a style** — selecting a style applies its typography and palette defaults.
+3. **Transcribe (optional but automatic for speech)** — after an explicit one-time tool download, local `whisper.cpp` + bundled FFmpeg extract word-level timestamps on your CPU. No transcript leaves the machine.
+4. **Generate** — one local FFmpeg pass plans dead-air cuts from the transcript (or uses scripted manual copy), retimes phrases, frames/crops to the chosen aspect, applies fast color grading and camera motion, burns ASS typography/graphics and mixes a procedural sound bed with the source voice. Output is H.264/AAC MP4 saved under `.zetta/renders/` with JSON metadata.
+5. **Watch, download, delete** — the finished MP4 plays in the Studio, appears on `/renders`, and can be downloaded or removed.
+
+### Real rendered demos on the website
+
+`public/demos/` contains five real 8-second 720p MP4s rendered by this engine, with poster frames. They use silent Pexels stock footage as input, scripted manual copy and procedural sound. They are not browser simulations. See `public/demos/CREDITS.md` for footage links and provenance.
+
+### Honest states
+
+- Browser preview is labelled approximate; only server-returned completed records backed by a real file appear as finished MP4s.
+- Missing Whisper tools never auto-download; setup requires an explicit click and verifies pinned sizes and SHA-256 digests.
+- The managed Whisper setup targets Linux x64 glibc; other platforms can provide `whisper-cli` and a GGML model via env vars.
+- Payments, licence activation, an MCP server and app installers are **not implemented**. Pricing displays planned launch prices and non-interactive status notes; no checkout is connected.
+- Speaker matte/segmentation is not implemented: oversized type is composited with block panels/masks and gradients rather than a foreground cutout.
 
 ## Local transcription setup
 
-Automatic transcription needs two local assets: the `whisper.cpp` CPU CLI and a GGML Whisper model. **Nothing is downloaded when the page loads or a clip is imported.** The Studio checks runtime availability only; a download starts only after an explicit click on **Download local speech tools** (or `POST /api/transcription/setup`).
+Automatic transcription needs two local assets: the `whisper.cpp` CPU CLI and a GGML model. Nothing is downloaded on page load or import; the Studio checks runtime availability and a download starts only after clicking **Download local speech tools** (or `POST /api/transcription/setup`).
 
-- **Pinned managed engine:** `whisper.cpp` b5907 (`whisper-bin-ubuntu-x64.tar.gz`, 10,413,708 bytes, SHA-256 `a6199027fe5b4239c84171d2bca4c0ff44ec86a515494d5a39b237b212d429bd`).
-- **Pinned managed model:** `ggml-tiny.en-q5_1.bin` (32,166,155 bytes, SHA-256 `c77c5766f1cef09b6b7d47f21b546cbddd4157886b3b5d6d4f709e91e66c7c2b`).
-- **Download size:** about 41 MB total (10.4 MB engine + 32.2 MB model). Sizes and SHA-256 digests are verified before anything is used.
-- **Platform:** managed automatic setup supports **Linux x64 (glibc)** only. It is CPU-only and needs no CUDA/GPU. On macOS, Windows or other architectures, install `whisper-cli` yourself (on `PATH` or via `WHISPER_BIN_PATH`) and provide a GGML model via `WHISPER_MODEL_PATH`; the UI reports exactly what is missing and shows manual guidance.
-- **Audio extraction:** bundled `ffmpeg-static` (FFmpeg 7.0.2) converts the clip to 16 kHz mono WAV for Whisper. Override with `FFMPEG_PATH` if needed. The bundled binary is also groundwork for the future render engine.
-- **Processing is local:** the browser streams the clip to Zetta's local processing route on the same machine. Temporary job files under `.zetta/tmp/` are removed after success, failure or cancellation; the video is never persisted.
-- **Measured footprint:** in local testing on a 4-core CPU, an 11-second 22-word JFK clip transcribed in roughly 5–14 s end-to-end depending on input/container, with `whisper-cli` peak RSS around 136 MB.
-
-Managed files live in `./.zetta` by default (gitignored):
-
-```text
-.zetta/
-├── models/ggml-tiny.en-q5_1.bin
-├── runtime/whisper/whisper-bin-ubuntu-x64/   # whisper-cli + its shared libraries
-└── tmp/                                      # per-job temp dirs, cleaned up after each job
-```
-
-Overrides (server-only; see `.env.example`):
+- **Managed engine:** `whisper.cpp` b5907, `whisper-bin-ubuntu-x64.tar.gz`, 10,413,708 bytes.
+- **Managed model:** `ggml-tiny.en-q5_1.bin`, 32,166,155 bytes.
+- **About 41 MB total**, SHA-256 verified before use.
+- **Linux x64 (glibc), CPU only.** On macOS, Windows or other architectures supply `whisper-cli` on `PATH` / `WHISPER_BIN_PATH` and a model via `WHISPER_MODEL_PATH`.
+- Temporary job files live in `.zetta/tmp/` and are removed after success, failure or cancellation.
 
 | Variable | Purpose |
 | --- | --- |
-| `ZETTA_DATA_DIR` | Data directory for models, engine and temp jobs (default `./.zetta`). |
-| `WHISPER_BIN_PATH` | Use your own executable `whisper-cli` instead of the managed engine / `PATH` lookup. |
-| `WHISPER_MODEL_PATH` | Use your own GGML model file instead of the managed `tiny.en-q5_1` model. |
-| `FFMPEG_PATH` | Use a specific FFmpeg binary instead of the bundled `ffmpeg-static` build. |
-| `WHISPER_LANGUAGE` | Language hint passed to Whisper (default `en`). |
-| `WHISPER_THREADS` | CPU threads for Whisper (default `min(4, available cores)`). |
+| `NEXT_PUBLIC_SITE_URL` | Metadata base URL. |
+| `ZETTA_DATA_DIR` | Data directory for runtime, models, temp jobs and `renders/` (default `./.zetta`). |
+| `WHISPER_BIN_PATH` | Custom `whisper-cli` executable. |
+| `WHISPER_MODEL_PATH` | Custom GGML model file. |
+| `FFMPEG_PATH` | Override the bundled `ffmpeg-static` binary. |
+| `WHISPER_LANGUAGE` | Language hint (default `en`). |
+| `WHISPER_THREADS` | CPU threads (default `min(4, cores)`). |
 
-The managed model is English-only (`tiny.en-q5_1`). Other languages need an appropriate custom GGML model via `WHISPER_MODEL_PATH`.
+## Rendering details
 
-Once the runtime is ready, importing a clip automatically starts transcription and shows real stage/progress updates. The generated transcript and any phrase edits are saved in this browser; re-importing the same file (matched by name, byte size and `lastModified`) reuses the saved transcript without re-transcribing.
+- **Runtime:** bundled `ffmpeg-static` 7.0.2. `ffprobe` is not shipped; `probe.ts` parses `ffmpeg -i` banner output.
+- **Single pass:** source trim/concat + framing + grade + camera motion + ASS burn-in + audio mix are combined into one FFmpeg graph.
+- **Overlay:** ASS events built in `src/features/rendering/ass.ts`; all rectangles/panels use scaled JetBrains Mono `█` text events, never ASS vector drawing (`\p1`). Identical dialogue lines are deduplicated.
+- **Sound:** `sound.ts` synthesizes a deterministic 48 kHz stereo WAV bed and phrase-synced hits/ticks per style; FFmpeg mixes it under source audio when present.
+- **Cache:** compiled plans include a SHA-256 hash over style, project, source metadata, cut plan and retimed phrases; unchanged renders reuse the existing file.
+- **Speed:** locally measured on a 4-core machine, an 8-second 720p render takes roughly 19–23 seconds. Longer clips and 1080p take proportionally longer.
+- **API:** `POST /api/render` streams NDJSON stages/progress, `GET /api/renders` lists records, `GET/DELETE /api/renders/[id]` handles one record, and `GET /api/renders/[id]/file` streams the MP4 with Range/206 support.
 
-## What actually works
+## Not implemented yet
 
-- **Landing page** — responsive editorial layout with an animated Billboard style study (clearly labelled as a designed preview, not rendered footage), synced raw-vs-edited study, workflow, local-first architecture, build ledger with honest statuses, planned pricing and FAQ.
-- **Studio local import** — choose or drag in an MP4/MOV/WebM clip; it plays straight from a browser object URL. No account, no cloud upload.
-- **Automatic local transcription** — on-device CPU Whisper with word-level timestamps, FFmpeg audio extraction, NDJSON stage/progress streaming, cancellation, temp cleanup, honest missing-tool states, and specific errors (including `no-audio` for clips without an audio track and `no-speech` for silent audio). No simulated transcription or fake timings.
-- **Generated transcript and phrases** — Whisper output feeds `planTranscriptPhrases` to build Billboard phrases from real speech pauses, sentence ends, a 5-word cap and a 3-second cap. In the **Phrases** tab the transcript is shown separately from the editable generated phrases; phrase captions and the oversized emphasis word can be overridden, individually reset or reset together. Generated phrases keep their original ids and speech timing.
-- **Manual phrase sheet alternative** — one phrase per line with `*asterisks*` to pick the oversized word. Lines are spread evenly across the clip for preview only, and the sheet stays available alongside generated phrases as an explicit alternative.
-- **Single source of truth** — `resolveStudioPhrases` drives the phrase editor, preview overlay and transport storyboard strip. Generated phrases win in auto mode (falling back to the manual sheet if there are none); manual mode uses the sheet.
-- **Billboard recipe ownership** — typography, palette, output defaults and treatment metadata (`wordPlacement`, `captionPlacement`, `captionStyle`, `motion`) live in the versioned Billboard recipe in `src/features/styles/`. Studio controls are optional overrides on top of recipe defaults.
-- **Planning core** — `planTranscriptPhrases`, `planScriptPhrases`, `applyPhraseEdits` and the deterministic timeline compiler (`compileTimelineSpec` with canonical JSON and 64-bit identity hash) are pure TypeScript with unit tests.
-- **Studio controls** — typeface (Anton / Archivo Black / Instrument Serif), uppercase, word scale, five palette presets, custom hex colours, aspect ratio, resolution and frame rate with derived output dimensions.
-- **Draft persistence** — settings, manual sheet, generated transcript, transcript source key, phrase edits and phrase mode are saved to this browser's localStorage (`zetta.studio.project.v1`) with validation and cross-tab sync. Video is never stored.
-- **Preview and transport** — the Billboard study in 9:16, 4:5, 1:1 or 16:9; optional non-destructive “Type preview” overlay on a loaded clip following real phrase timing; clickable phrase strip that labels generated (speech-timed) vs manual (evenly timed) phrases and seeks to a phrase.
-- **Planned output only** — the Output panel shows the real planned target dimensions/codecs and says “Planned output” / “Nothing has been rendered yet”; Export stays disabled.
-- **Honest error/empty states** — non-video/empty files are rejected without destroying the current clip; decode failures show an in-frame error card; missing runtime/model states never auto-download and preserve manual editing.
-
-## What is not implemented yet
-
-- **Rendering / Export** — no MP4 is produced and the Export button stays disabled (“Export MP4 · not connected”). Audio extraction uses FFmpeg, but timeline compositing, cuts, type-behind-speaker rendering, camera motion and audio mixing are not implemented.
-- **Speaker segmentation** — there is no matte or foreground cutout yet; the preview uses a styled SVG silhouette/study composition.
-- **Additional styles** — Layercut, Afterglow and Gridlock are visible as planned styles, not selectable.
-- **MCP server / agent control** — command types and the planned tool catalog are in `src/features/automation/contracts.ts`; no endpoint is live.
-- **Payments and licensing** — Dodo Payments checkout, webhooks and server-side licence activation are type-only boundaries (`src/features/commercial/contracts.ts`). Prices shown are planned launch prices; nothing is charged.
-- **Desktop app downloads** — none exist.
+- MCP server / agent control (`src/features/automation/contracts.ts`, planned only).
+- Dodo Payments checkout, subscriptions and server-side licence activation (`src/features/commercial/contracts.ts`, planned only).
+- Desktop app packaging / installers.
+- Speaker segmentation/matte cutout.
+- Cloud sync/accounts (intentionally out of scope for the local-first build).
 
 ## Verification
 
-`npm run check` covers lint, strict TypeScript and **87 automated tests across 10 files**:
+```bash
+npm run check
+```
 
-- pure `whisper-cli` JSON parser against a real JFK fixture and synthetic edge cases (control tokens, punctuation attachment, token-offset preference, fallback paths, malformed JSON);
-- Billboards transcript/manual planners, user phrase overrides, caption/emphasis limits, recipe defaults/treatment ownership;
-- transcript/phrase resolution, source keys, persistence normalisation and Studio transcription UI status model;
-- runtime availability checks with temporary data dirs (no automatic artifact creation, exact managed model size, env overrides, invalid/missing assets);
-- FFmpeg no-audio error classification and source filename sanitisation.
-
-The end-to-end flow was also verified against a production build with a real local JFK speech clip (WebM and H.264/AAC MP4), a silent/audio-less clip, missing-runtime state, explicit UI setup, generated phrase edits and persistence, reload + same-file transcript reuse, manual sheet switching, and the production build. `npm run build` produces a clean build with `/api/transcription`, `/api/transcription/runtime` and `/api/transcription/setup` as dynamic routes.
+The Vitest suite covers transcription JSON parsing and runtime helpers, phrase planning/edits, five-style catalog invariants, deterministic timeline compilation, ASS generation with no `\p1` and dedupe, dead-air cut planning, render-plan hashing/coercion, WAV sound synthesis, render library validation, project normalization and style selection, and transcript UI state.
 
 ## Project layout
 
 ```text
-src/app/                              Routes: / (marketing), /studio, layout, design tokens
-src/app/api/transcription/            Local processing routes: runtime (GET), setup (POST NDJSON), transcribe (POST NDJSON)
-src/components/marketing/             Landing page sections
-src/components/ui/                    Shared Button, Badge, Container, SegmentedControl, Toggle
-src/features/studio/                  Studio store, types, hooks, phrase resolution, transcription UI model, components, preview composition (+ tests)
-src/features/processing/              Browser/server contracts, pure whisper JSON parser, real fixture (+ tests)
-src/features/styles/                  Versioned Billboard recipe, defaults, script/transcript planners, phrase edit overlays (+ tests)
-src/features/rendering/               Contracts + deterministic timeline compiler/hash (+ tests)
-src/server/local-processing/          Server-only runtime resolution, explicit verified provisioning, FFmpeg, whisper.cpp, process runner, transcription pipeline (+ tests)
-src/features/automation/              Project command union + planned MCP tools
-src/features/commercial/              Display-only plans + type-only Dodo/licence boundary
-src/config/                           Site navigation and marketing copy
-docs/ARCHITECTURE.md                  Full architecture, processing boundary, contracts, env vars and roadmap
+src/
+├── app/
+│   ├── page.tsx, styles/page.tsx, renders/page.tsx, studio/page.tsx
+│   ├── layout.tsx, globals.css
+│   └── api/
+│       ├── transcription/…          local Whisper runtime/setup/job routes
+│       └── render/, renders/…       local FFmpeg render + output library
+├── components/
+│   ├── brand/, ui/                  logo, buttons, badges, primitives
+│   └── marketing/                   Navbar, Hero, StyleGallery, Workflow, LocalFirst, BuildStatus, Pricing, FAQ, Footer
+├── config/                          site nav, marketing copy/FAQ, real demo metadata
+├── features/
+│   ├── studio/                      store, types, constants, phrases, hooks, preview compositions, Studio components
+│   ├── styles/                      five recipe manifests/defaults/planners + palettes
+│   ├── rendering/                   contracts, deterministic timeline, ASS builder, render library UI
+│   ├── processing/                  Whisper JSON parser + wire contracts
+│   ├── automation/                  planned MCP contracts (no server)
+│   └── commercial/                  display plans + planned licensing contracts
+├── lib/utils.ts
+└── server/local-processing/
+    ├── ffmpeg.ts, runtime.ts, provision.ts, run-process.ts, transcribe.ts, stream-response.ts
+    └── render/                      probe, cut-plan, plan, sound, engine, library
 ```
 
-The Studio stays a client app; media happens behind `src/server/local-processing/` and the `/api/transcription*` routes. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the detailed boundary, engine choice, pinned checksums, data flow, UI separation, tests and next milestones (rendering/export, speaker segmentation, additional styles, project files, MCP, licensing).
+## Fonts and licenses
 
-## Reference and brand
-
-The visual direction was informed by editorial video-tool sites (including [orionedits.com](https://orionedits.com/)) for layout discipline, but all Zetta copy, logo, palette, SVG artwork and code are original. No OrionEdits assets or source were used.
+Bundled OFL font files and licence texts live in `public/fonts/`: Anton, Archivo Black, Instrument Sans, Instrument Serif and JetBrains Mono. Demo footage credits are in `public/demos/CREDITS.md`.
