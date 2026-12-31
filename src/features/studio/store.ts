@@ -10,6 +10,7 @@ import {
   MAX_CAPTION_CHARS,
   MAX_EMPHASIS_WORDS,
 } from "@/features/styles/billboard";
+import { getStyleDefaults, getStyleManifest, isStyleId } from "@/features/styles/catalog";
 import { clamp, isRecord } from "@/lib/utils";
 import {
   ASPECT_OPTIONS,
@@ -30,8 +31,10 @@ import type {
   PaletteSettings,
   PhraseEdit,
   PhraseMode,
+  RenderRecord,
   ResolutionId,
   StudioProject,
+  StyleId,
   TranscriptSource,
   TypographySettings,
 } from "./types";
@@ -195,6 +198,64 @@ function normalizePhraseMode(raw: unknown): PhraseMode {
   return raw === "manual" ? "manual" : "auto";
 }
 
+/** Apply a style's recipe defaults while keeping source, phrases and output settings. */
+export function applyStyleSelection(current: StudioProject, styleId: StyleId): StudioProject {
+  if (!isStyleId(styleId) || current.styleId === styleId) return current;
+  const defaults = getStyleDefaults(styleId);
+  return {
+    ...current,
+    styleId,
+    typography: { ...defaults.typography },
+    palette: { ...defaults.palette },
+    phraseEdits: {},
+  };
+}
+
+/** Validate a persisted render record before trusting it in the UI. */
+export function normalizeRenderRecord(raw: unknown): RenderRecord | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.id !== "string" || !/^r-[a-z0-9-]{6,64}$/.test(raw.id)) return null;
+  if (typeof raw.fileName !== "string" || !raw.fileName.trim()) return null;
+  if (typeof raw.url !== "string" || !raw.url.startsWith("/api/renders/")) return null;
+  if (!isStyleId(raw.styleId)) return null;
+  if (typeof raw.createdAt !== "string" || Number.isNaN(Date.parse(raw.createdAt))) return null;
+  const numeric: Array<keyof RenderRecord> = [
+    "durationMs",
+    "sourceDurationMs",
+    "width",
+    "height",
+    "fps",
+    "sizeBytes",
+  ];
+  for (const key of numeric) {
+    const value = raw[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  }
+  return {
+    id: raw.id,
+    fileName: raw.fileName.slice(0, 200),
+    url: raw.url,
+    styleId: raw.styleId,
+    styleName:
+      typeof raw.styleName === "string" && raw.styleName.trim()
+        ? raw.styleName.trim().slice(0, 40)
+        : getStyleManifest(raw.styleId).name,
+    createdAt: raw.createdAt,
+    durationMs: Math.round(raw.durationMs as number),
+    sourceDurationMs: Math.round(raw.sourceDurationMs as number),
+    width: Math.round(raw.width as number),
+    height: Math.round(raw.height as number),
+    fps: Math.round(raw.fps as number),
+    sizeBytes: Math.round(raw.sizeBytes as number),
+    specHash: typeof raw.specHash === "string" ? raw.specHash.slice(0, 64) : raw.id.slice(2),
+    sourceName: typeof raw.sourceName === "string" ? raw.sourceName.slice(0, 200) : "",
+    projectName:
+      typeof raw.projectName === "string" && raw.projectName.trim()
+        ? raw.projectName.trim().slice(0, 64)
+        : "Untitled short",
+  };
+}
+
 /** Validate anything read from storage and merge it over safe defaults. */
 export function normalizeProject(raw: unknown): StudioProject {
   if (!isRecord(raw)) return DEFAULT_PROJECT;
@@ -205,25 +266,34 @@ export function normalizeProject(raw: unknown): StudioProject {
       ? raw.name.trim().slice(0, 64)
       : base.name;
 
+  const styleId: StyleId = isStyleId(raw.styleId) ? raw.styleId : base.styleId;
+  const styleDefaults = getStyleDefaults(styleId);
+
   const typographyRaw = isRecord(raw.typography) ? raw.typography : {};
   const fontId = FONT_OPTIONS.some((font) => font.id === typographyRaw.fontId)
     ? (typographyRaw.fontId as FontId)
-    : base.typography.fontId;
+    : styleDefaults.typography.fontId;
   const typography: TypographySettings = {
     fontId,
     uppercase:
-      typeof typographyRaw.uppercase === "boolean" ? typographyRaw.uppercase : base.typography.uppercase,
+      typeof typographyRaw.uppercase === "boolean"
+        ? typographyRaw.uppercase
+        : styleDefaults.typography.uppercase,
     scale:
       typeof typographyRaw.scale === "number" && Number.isFinite(typographyRaw.scale)
         ? clamp(typographyRaw.scale, 0.8, 1.2)
-        : base.typography.scale,
+        : styleDefaults.typography.scale,
   };
 
   const paletteRaw = isRecord(raw.palette) ? raw.palette : {};
   const colors = {
-    background: isHexColor(paletteRaw.background) ? paletteRaw.background : base.palette.background,
-    foreground: isHexColor(paletteRaw.foreground) ? paletteRaw.foreground : base.palette.foreground,
-    accent: isHexColor(paletteRaw.accent) ? paletteRaw.accent : base.palette.accent,
+    background: isHexColor(paletteRaw.background)
+      ? paletteRaw.background
+      : styleDefaults.palette.background,
+    foreground: isHexColor(paletteRaw.foreground)
+      ? paletteRaw.foreground
+      : styleDefaults.palette.foreground,
+    accent: isHexColor(paletteRaw.accent) ? paletteRaw.accent : styleDefaults.palette.accent,
   };
   const matchedPreset = findPresetByColors(colors);
   const palette: PaletteSettings = {
@@ -234,12 +304,12 @@ export function normalizeProject(raw: unknown): StudioProject {
   const outputRaw = isRecord(raw.output) ? raw.output : {};
   const aspect = ASPECT_OPTIONS.some((option) => option.id === outputRaw.aspect)
     ? (outputRaw.aspect as AspectRatioId)
-    : base.output.aspect;
+    : styleDefaults.output.aspect;
   const resolution: ResolutionId =
     outputRaw.resolution === "1080p" || outputRaw.resolution === "720p"
       ? outputRaw.resolution
-      : base.output.resolution;
-  const fps: FrameRate = outputRaw.fps === 60 ? 60 : 30;
+      : styleDefaults.output.resolution;
+  const fps: FrameRate = outputRaw.fps === 60 ? 60 : styleDefaults.output.fps;
 
   const output: OutputSettings = {
     aspect,
@@ -252,11 +322,12 @@ export function normalizeProject(raw: unknown): StudioProject {
   const transcript = normalizeTranscript(raw.transcript);
   const transcriptSource = transcript ? normalizeTranscriptSource(raw.transcriptSource) : null;
   const phraseEdits = transcript ? normalizePhraseEdits(raw.phraseEdits) : {};
+  const lastRender = normalizeRenderRecord(raw.lastRender);
 
   return {
     version: 1,
     name,
-    styleId: "billboard",
+    styleId,
     typography,
     palette,
     output,
@@ -266,6 +337,7 @@ export function normalizeProject(raw: unknown): StudioProject {
     transcriptSource,
     phraseEdits,
     phraseMode: normalizePhraseMode(raw.phraseMode),
+    lastRender,
   };
 }
 
@@ -435,6 +507,19 @@ export function useStudioProject() {
     );
   }, []);
 
+  const selectStyle = useCallback((styleId: StyleId) => {
+    if (!isStyleId(styleId)) return;
+    updateProject((current) => applyStyleSelection(current, styleId));
+  }, []);
+
+  const setLastRender = useCallback((render: RenderRecord | null) => {
+    updateProject((current) => {
+      const normalized = normalizeRenderRecord(render);
+      if (!normalized && current.lastRender === null) return current;
+      return { ...current, lastRender: normalized };
+    });
+  }, []);
+
   const resetProject = useCallback(() => {
     cachedProject = {
       ...DEFAULT_PROJECT,
@@ -463,6 +548,8 @@ export function useStudioProject() {
     setPhraseEdit,
     clearPhraseEdits,
     setPhraseMode,
+    selectStyle,
+    setLastRender,
     resetProject,
   };
 }

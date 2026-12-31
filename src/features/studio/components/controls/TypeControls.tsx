@@ -46,7 +46,7 @@ export function TypeControls({ typography, onUpdate }: TypeControlsProps) {
           checked={typography.uppercase}
           onChange={(uppercase) => onUpdate({ uppercase })}
           label="Uppercase headline"
-          description="Set every Billboard word in capitals."
+          description="Set the display word in capitals."
         />
       </div>
 
@@ -76,8 +76,8 @@ export function TypeControls({ typography, onUpdate }: TypeControlsProps) {
       </div>
 
       <p className="rounded-[12px] bg-paper-deep/55 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
-        Billboard owns its default type, placement and motion. These controls are optional tweaks
-        on top of the recipe; changes redraw the preview immediately.
+        The selected style owns its default type, placement and motion. These controls are
+        optional overrides; changes redraw the live preview and apply to the next render.
       </p>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Captions, Download, Palette, RotateCcw, Type as TypeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getStyleManifest } from "@/features/styles/catalog";
 import { ColorControls } from "./controls/ColorControls";
 import { OutputControls } from "./controls/OutputControls";
 import { PhrasesControls } from "./controls/PhrasesControls";
@@ -50,6 +51,9 @@ interface InspectorPanelProps {
   onRefreshTranscription: () => void;
   onSeekPhrase: (timeMs: number) => void;
   onReset: () => void;
+  onGenerate: () => void;
+  canGenerate: boolean;
+  rendering: boolean;
 }
 
 export function InspectorPanel({
@@ -74,7 +78,11 @@ export function InspectorPanel({
   onRefreshTranscription,
   onSeekPhrase,
   onReset,
+  onGenerate,
+  canGenerate,
+  rendering,
 }: InspectorPanelProps) {
+  const styleName = getStyleManifest(project.styleId).name;
   const tabRefs = useRef<Record<InspectorTab, HTMLButtonElement | null>>({
     type: null,
     color: null,
@@ -101,8 +109,12 @@ export function InspectorPanel({
       <div className="border-b border-line p-4 pb-3 sm:p-5 sm:pb-3">
         <div className="mb-3 flex items-center gap-2">
           <span className="font-mono text-[10.5px] font-medium tracking-[0.14em] text-faint">03</span>
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Look &amp; output</h2>
+          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Fine-tune</h2>
         </div>
+        <p className="-mt-1 mb-3 text-[11.5px] leading-relaxed text-muted">
+          Optional overrides on top of the <span className="font-medium text-ink-soft">{styleName}</span>{" "}
+          recipe. Leave them alone and the style defaults still look finished.
+        </p>
 
         <div
           role="tablist"
@@ -180,7 +192,13 @@ export function InspectorPanel({
           />
         ) : null}
         {activeTab === "export" ? (
-          <OutputControls output={project.output} onUpdate={onUpdateOutput} />
+          <OutputControls
+            output={project.output}
+            onUpdate={onUpdateOutput}
+            onGenerate={onGenerate}
+            canGenerate={canGenerate}
+            rendering={rendering}
+          />
         ) : null}
       </div>
 

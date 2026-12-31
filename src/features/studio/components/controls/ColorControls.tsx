@@ -100,8 +100,8 @@ export function ColorControls({ palette, onUpdate, onApplyPreset }: ColorControl
       </fieldset>
 
       <p className="rounded-[12px] bg-paper-deep/55 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
-        Billboard’s palette comes from the recipe; custom colours are optional overrides. Three
-        colours drive the whole composition: backdrop, headline type and accent.
+        The selected style supplies its default palette; custom colours are optional overrides.
+        Three colours drive the grade accents, panels, typography and caption plates.
       </p>
     </div>
   );

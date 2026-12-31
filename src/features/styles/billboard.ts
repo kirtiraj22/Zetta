@@ -8,14 +8,7 @@
 import type { StyleRecipe, TimelinePhrase } from "@/features/rendering/contracts";
 import type { OutputSettings, PaletteSettings, TypographySettings } from "@/features/studio/types";
 import { PALETTE_PRESETS, paletteFromPreset } from "./palettes";
-import {
-  applyPhraseEdits,
-  chooseLeadWord,
-  extractCaptionTokens,
-  parseScriptLines,
-  planScriptPhrases,
-  planTranscriptPhrases,
-} from "./planning";
+import { applyPhraseEdits, planTranscriptPhrases } from "./planning";
 
 export const BILLBOARD_RECIPE_VERSION = 2;
 
@@ -43,7 +36,7 @@ export const BILLBOARD_DEFAULTS: {
 } = {
   typography: { fontId: "anton", uppercase: true, scale: 1 },
   palette: paletteFromPreset(BILLBOARD_EMPHASIS),
-  output: { aspect: "9:16", resolution: "1080p", fps: 30, container: "mp4" },
+  output: { aspect: "9:16", resolution: "720p", fps: 30, container: "mp4" },
 };
 
 export const BILLBOARD_RECIPE: StyleRecipe = {
@@ -59,7 +52,7 @@ export const BILLBOARD_RECIPE: StyleRecipe = {
     highlights: [
       "Display word fitted to the frame with an offset outline echo",
       "Caption plate timed to the phrase clock",
-      "Ember studio grade, accent glow and soft vignette",
+      "Ember studio grade, accent line and soft vignette",
       "Low sub impacts and a warm bed on every cut",
     ],
     pacingNote: "Phrase-led · 1–3s beats · gentle push",

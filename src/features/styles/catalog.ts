@@ -55,7 +55,7 @@ interface RecipeConfig {
 
 const OUTPUT_DEFAULT: OutputSettings = {
   aspect: "9:16",
-  resolution: "1080p",
+  resolution: "720p",
   fps: 30,
   container: "mp4",
 };
@@ -94,12 +94,12 @@ const ECLIPSE_RECIPE = buildRecipe({
   version: 2,
   tagline: "Cobalt words slam in. The frame never sits still.",
   description:
-    "A midnight-cobalt studio with giant solid words, a serif accent block, word-by-word caption pops and a drifting marquee. High contrast, high energy, built for strong opinions and punchy hooks.",
+    "A midnight-cobalt studio with giant solid words, a serif accent block, word-by-word caption pops and a drifting marquee. High contrast and high energy, built for strong opinions and punchy hooks.",
   bestFor: ["Strong hooks", "Opinion takes", "Finance & tech"],
   highlights: [
     "Huge cobalt display type with slam-in and marquee drift",
     "Word-by-word caption pops with a serif accent block",
-    "Midnight grade, cobalt glow and camera sway",
+    "Midnight grade, cobalt accent and camera sway",
     "Deep sub hits and tightly timed ticks",
   ],
   pacingNote: "Fast · 1–2.4s phrases · punch-in motion",
@@ -148,13 +148,13 @@ const AFTERGLOW_RECIPE = buildRecipe({
   version: 2,
   tagline: "Warm film light. Quiet confidence. Every word lands.",
   description:
-    "Soft halation, deep amber blacks and large editorial serif type. Phrases breathe as full-frame pull quotes between live shots, captions sit low and calm, and the camera drifts like a slow push on film. Made for stories and personal essays.",
+    "Deep amber blacks, warm film grain and large editorial serif type. Phrases breathe as full-frame pull-quote scenes between live shots, captions sit low and calm, and the camera drifts like a slow push on film. Made for stories and personal essays.",
   bestFor: ["Personal stories", "Essays", "Coaching & lifestyle"],
   highlights: [
     "Full-frame serif pull-quote scenes between live phrases",
-    "Warm dusk grade, film grain, glow and soft letterbox",
+    "Warm dusk grade, film grain, soft vignette and letterbox bars",
     "Calm lower captions with an amber italic accent word",
-    "Rising pads, tape textures and gentle impacts",
+    "Rising pads, warm textures and gentle impacts",
   ],
   pacingNote: "Slow · 2–3.8s phrases · quote scenes",
   fontId: "serif",

@@ -483,8 +483,8 @@ export function PhrasesControls({
 
       <p className="rounded-[12px] bg-paper-deep/55 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
         {showGenerated
-          ? "Edits here change the concept overlay only. Nothing has been rendered yet; export unlocks with the local FFmpeg engine."
-          : "Preview only. Manual sheets are spread evenly across the loaded clip; generated transcript phrases keep real speech timing. Export stays disabled until the render engine is connected."}
+          ? "Generated phrases follow speech timing and dead-air cuts are planned automatically. Your text and emphasis edits update the live preview and the next generated MP4."
+          : "Manual sheets are spread evenly across the loaded clip with no speech-based cutting. Use generated transcript phrases when the clip has spoken audio."}
       </p>
     </div>
   );

@@ -89,21 +89,22 @@ describe("buildTimelineOutput", () => {
   it("derives dimensions and codecs for every aspect", () => {
     expect(buildTimelineOutput(makeProject())).toEqual({
       aspect: "9:16",
-      resolution: "1080p",
+      resolution: "720p",
       fps: 30,
       container: "mp4",
-      width: 1080,
-      height: 1920,
+      width: 720,
+      height: 1280,
       videoCodec: "h264",
       audioCodec: "aac",
     });
 
     const cases = [
-      ["9:16", "1080p", 1080, 1920],
-      ["4:5", "1080p", 1080, 1350],
-      ["1:1", "1080p", 1080, 1080],
-      ["16:9", "1080p", 1920, 1080],
+      ["9:16", "720p", 720, 1280],
+      ["4:5", "720p", 720, 900],
+      ["1:1", "720p", 720, 720],
       ["16:9", "720p", 1280, 720],
+      ["9:16", "1080p", 1080, 1920],
+      ["16:9", "1080p", 1920, 1080],
     ] as const;
     for (const [aspect, resolution, width, height] of cases) {
       expect(getOutputDimensions(aspect, resolution)).toEqual({ width, height });
@@ -153,12 +154,12 @@ describe("compileTimelineSpec", () => {
     expect(spec.projectName).toBe("Untitled short");
     expect(spec.style).toEqual({
       styleId: "billboard",
-      recipeVersion: 1,
+      recipeVersion: 2,
       typography: DEFAULT_PROJECT.typography,
       palette: DEFAULT_PROJECT.palette,
     });
     expect(spec.source).toEqual(baseInput.source);
-    expect(spec.output).toMatchObject({ width: 1080, height: 1920, fps: 30, container: "mp4" });
+    expect(spec.output).toMatchObject({ width: 720, height: 1280, fps: 30, container: "mp4" });
     expect(spec.phrases).toEqual(PHRASES);
     expect(compileTimelineSpec(baseInput)).toEqual(spec);
   });

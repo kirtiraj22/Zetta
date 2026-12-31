@@ -11,9 +11,8 @@ import {
   X,
 } from "lucide-react";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
-import { Badge } from "@/components/ui/primitives";
-import { UPCOMING_STYLES } from "../constants";
-import type { VideoMeta } from "../types";
+import { STYLE_CATALOG } from "@/features/styles/catalog";
+import type { StyleId, VideoMeta } from "../types";
 import type { LocalVideo } from "../hooks/useLocalVideo";
 import type { TranscriptionUiModel } from "../transcription-model";
 import { TranscriptionStatus } from "./TranscriptionStatus";
@@ -30,6 +29,8 @@ interface SourcePanelProps {
   onRetryTranscription: () => void;
   onCancelTranscription: () => void;
   onRefreshTranscription: () => void;
+  styleId: StyleId;
+  onSelectStyle: (styleId: StyleId) => void;
 }
 
 function SectionHeader({ index, title }: { index: string; title: string }) {
@@ -53,6 +54,8 @@ export function SourcePanel({
   onRetryTranscription,
   onCancelTranscription,
   onRefreshTranscription,
+  styleId,
+  onSelectStyle,
 }: SourcePanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -222,52 +225,79 @@ export function SourcePanel({
       {/* ---------------------------------------------------------- */}
       <section className="p-4 sm:p-5">
         <SectionHeader index="02" title="Editing style" />
+        <p className="-mt-1 mb-3 text-[11.5px] leading-relaxed text-muted">
+          Pick a designed recipe. Each style owns its type, palette, motion, cuts and sound;
+          every step is editable afterwards.
+        </p>
 
-        <div
-          role="radio"
-          aria-checked="true"
-          aria-label="Billboard style, selected"
-          className="rounded-[16px] border border-ink bg-white p-3.5 shadow-[0_1px_0_rgba(12,12,13,0.05)]"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="font-billboard text-[20px] uppercase leading-none tracking-[-0.01em] text-ink">
-                Billboard
-              </span>
-              <Badge tone="live">Selected</Badge>
-            </div>
-            <span className="flex size-6 items-center justify-center rounded-full bg-ink text-paper">
-              <Check className="size-3.5" strokeWidth={2.5} />
-            </span>
-          </div>
-          <p className="mt-2 text-[12.5px] leading-relaxed text-muted">
-            Oversized words behind the speaker, kinetic lead captions and a slow camera push on
-            every phrase.
-          </p>
+        <div role="radiogroup" aria-label="Editing style" className="space-y-2">
+          {STYLE_CATALOG.map((style) => {
+            const selected = style.id === styleId;
+            const colors = style.defaults.palette;
+            return (
+              <button
+                key={style.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={`${style.name} style${selected ? ", selected" : ""}`}
+                onClick={() => onSelectStyle(style.id as StyleId)}
+                className={cn(
+                  "group flex w-full items-start gap-3 rounded-[14px] border p-3 text-left transition-[border-color,background-color,box-shadow]",
+                  selected
+                    ? "border-ink bg-white shadow-[0_1px_0_rgba(12,12,13,0.06)]"
+                    : "border-line bg-white/45 hover:border-line-strong hover:bg-white/80",
+                )}
+              >
+                <span
+                  className="relative mt-0.5 flex h-11 w-9 shrink-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-[8px] border border-black/10"
+                  style={{ backgroundColor: colors.background, color: colors.foreground }}
+                  aria-hidden="true"
+                >
+                  <span
+                    className="h-[3px] w-4 rounded-full"
+                    style={{ backgroundColor: colors.accent }}
+                  />
+                  <span
+                    className="h-1.5 w-5 rounded-full"
+                    style={{ backgroundColor: colors.foreground }}
+                  />
+                  <span
+                    className="h-[2px] w-3 rounded-full opacity-70"
+                    style={{ backgroundColor: colors.foreground }}
+                  />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-[13px] font-semibold leading-tight tracking-[-0.01em] text-ink">
+                      {style.name}
+                    </span>
+                    {selected ? (
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-ink text-paper">
+                        <Check className="size-3" strokeWidth={2.6} />
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-line px-1.5 py-0.5 font-mono text-[8.5px] uppercase tracking-[0.1em] text-faint">
+                        Live
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1 block text-[11.5px] leading-snug text-muted">
+                    {style.tagline}
+                  </span>
+                  <span className="mt-1.5 block font-mono text-[9.5px] uppercase tracking-[0.1em] text-faint">
+                    {style.bestFor.slice(0, 2).join(" · ")}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        <div className="mt-5">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-faint">
-            Next on the bench
-          </p>
-          <ul className="mt-2.5 space-y-2.5">
-            {UPCOMING_STYLES.map((style) => (
-              <li key={style.id} className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[12.5px] font-medium leading-tight text-ink-soft">{style.name}</p>
-                  <p className="mt-0.5 line-clamp-2 text-[11.5px] leading-snug text-muted">{style.idea}</p>
-                </div>
-                <Badge tone="planned" className="mt-0.5 shrink-0">
-                  {style.status}
-                </Badge>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 rounded-[12px] bg-paper-deep/60 px-3 py-2.5 text-[11.5px] leading-relaxed text-muted">
-            Billboard owns its default type, palette, placement and motion. Type, colour and
-            output controls are optional tweaks; the other styles are still sketches.
-          </p>
-        </div>
+        <p className="mt-3 rounded-[12px] bg-paper-deep/60 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
+          Switching styles applies that recipe&apos;s typography and palette defaults. Type,
+          colour, phrases and output stay available as optional fine-tunes in the inspector.
+        </p>
       </section>
     </div>
   );

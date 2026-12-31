@@ -142,38 +142,6 @@ function wrapText(text: string, maxChars: number): string[] {
   return lines.slice(0, 4);
 }
 
-function roundedRectPath(x: number, y: number, w: number, h: number, radius: number): string {
-  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
-  if (r <= 0.01) {
-    return `m ${x} ${y} l ${x + w} ${y} l ${x + w} ${y + h} l ${x} ${y + h}`;
-  }
-  const k = r * 0.55228475;
-  const p = (n: number) => Math.round(n * 100) / 100;
-  return [
-    `m ${p(x + r)} ${p(y)}`,
-    `l ${p(x + w - r)} ${p(y)}`,
-    `b ${p(x + w - r + k)} ${p(y)} ${p(x + w)} ${p(y + r - k)} ${p(x + w)} ${p(y + r)}`,
-    `l ${p(x + w)} ${p(y + h - r)}`,
-    `b ${p(x + w)} ${p(y + h - r + k)} ${p(x + w - r + k)} ${p(y + h)} ${p(x + w - r)} ${p(y + h)}`,
-    `l ${p(x + r)} ${p(y + h)}`,
-    `b ${p(x + r - k)} ${p(y + h)} ${p(x)} ${p(y + h - r + k)} ${p(x)} ${p(y + h - r)}`,
-    `l ${p(x)} ${p(y + r)}`,
-    `b ${p(x)} ${p(y + r - k)} ${p(x + r - k)} ${p(y)} ${p(x + r)} ${p(y)}`,
-  ].join(" ");
-}
-
-function circlePath(cx: number, cy: number, radius: number): string {
-  const k = radius * 0.55228475;
-  const p = (n: number) => Math.round(n * 100) / 100;
-  return [
-    `m ${p(cx)} ${p(cy - radius)}`,
-    `b ${p(cx + k)} ${p(cy - radius)} ${p(cx + radius)} ${p(cy - k)} ${p(cx + radius)} ${p(cy)}`,
-    `b ${p(cx + radius)} ${p(cy + k)} ${p(cx + k)} ${p(cy + radius)} ${p(cx)} ${p(cy + radius)}`,
-    `b ${p(cx - k)} ${p(cy + radius)} ${p(cx - radius)} ${p(cy + k)} ${p(cx - radius)} ${p(cy)}`,
-    `b ${p(cx - radius)} ${p(cy - k)} ${p(cx - k)} ${p(cy - radius)} ${p(cx)} ${p(cy - radius)}`,
-  ].join(" ");
-}
-
 interface TextOptions {
   startMs: number;
   endMs: number;
