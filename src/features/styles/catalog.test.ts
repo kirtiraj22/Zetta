@@ -40,19 +40,39 @@ const TRANSCRIPT: Transcript = {
   ],
 };
 
-describe("five-style catalog", () => {
-  it("registers exactly five ordered live styles", () => {
-    expect(STYLE_IDS).toEqual(["billboard", "eclipse", "layercut", "afterglow", "gridlock"]);
+describe("style catalog", () => {
+  it("registers twelve ordered live styles", () => {
+    expect(STYLE_IDS).toEqual([
+      "billboard",
+      "eclipse",
+      "layercut",
+      "afterglow",
+      "gridlock",
+      "documentary",
+      "newsprint",
+      "sketchbook",
+      "cinematic",
+      "retro",
+      "explainer",
+      "minimal",
+    ]);
     expect(STYLE_CATALOG.map((style) => style.name)).toEqual([
       "Billboard",
       "Eclipse",
       "Layercut",
       "Afterglow",
       "Gridlock",
+      "Documentary",
+      "Newsprint",
+      "Sketchbook",
+      "Cinematic",
+      "Retro",
+      "Explainer",
+      "Minimal",
     ]);
     for (const style of STYLE_CATALOG) {
       expect(style.status).toBe("live");
-      expect(style.version).toBeGreaterThanOrEqual(2);
+      expect(style.version).toBeGreaterThanOrEqual(1);
       expect(style.bestFor.length).toBeGreaterThanOrEqual(3);
       expect(style.highlights.length).toBeGreaterThanOrEqual(4);
       expect(style.defaults.output.resolution).toBe("720p");
@@ -63,12 +83,12 @@ describe("five-style catalog", () => {
 
   it("gives each style a distinct recipe direction", () => {
     const palettes = STYLE_IDS.map((id) => getStyleDefaults(id).palette);
-    expect(new Set(palettes.map((palette) => palette.background)).size).toBe(5);
-    expect(new Set(palettes.map((palette) => palette.accent)).size).toBe(5);
+    expect(new Set(palettes.map((palette) => palette.background)).size).toBe(12);
+    expect(new Set(palettes.map((palette) => palette.accent)).size).toBe(12);
     const captions = STYLE_IDS.map((id) => getStyleManifest(id).treatment?.captionStyle);
-    expect(new Set(captions).size).toBe(5);
+    expect(new Set(captions).size).toBe(12);
     const motions = STYLE_IDS.map((id) => getStyleManifest(id).treatment?.motion);
-    expect(new Set(motions).size).toBe(5);
+    expect(new Set(motions).size).toBe(12);
   });
 
   it("returns defensive default copies and validates ids", () => {

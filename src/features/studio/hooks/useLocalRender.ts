@@ -75,12 +75,20 @@ export interface LocalRenderOptions {
   onComplete?: (render: RenderRecord) => void;
 }
 
+export interface LocalRenderStartInput {
+  /** Legacy single-clip upload (kept for the no-timeline Studio flow). */
+  file?: File;
+  /** Multi-source upload files keyed by media asset id. */
+  files?: Map<string, File> | Record<string, File>;
+  project: StudioProject;
+}
+
 export interface LocalRenderHook {
   renders: RenderRecord[];
   rendersLoading: boolean;
   libraryError: string | null;
   job: RenderJobSnapshot;
-  startRender: (input: { file: File; project: StudioProject }) => void;
+  startRender: (input: LocalRenderStartInput) => void;
   cancelRender: () => void;
   refreshRenders: () => Promise<void>;
   deleteRender: (id: string) => Promise<boolean>;
@@ -149,7 +157,24 @@ export function useLocalRender(options: LocalRenderOptions = {}): LocalRenderHoo
     };
   }, [fetchLibrary]);
 
-  const startRender = useCallback(({ file, project }: { file: File; project: StudioProject }) => {
+  const startRender = useCallback(({ file, files, project }: LocalRenderStartInput) => {
+    const fileEntries: Array<[string, File]> =
+      files instanceof Map
+        ? [...files.entries()]
+        : files
+          ? Object.entries(files)
+          : [];
+    if (!file && fileEntries.length === 0) {
+      setJob({
+        phase: "error",
+        stage: null,
+        message: null,
+        progress: null,
+        error: "Add at least one local media file before rendering.",
+        render: null,
+      });
+      return;
+    }
     const previous = abortRef.current;
     const token = ++jobIdRef.current;
     const controller = new AbortController();
@@ -159,7 +184,7 @@ export function useLocalRender(options: LocalRenderOptions = {}): LocalRenderHoo
     setJob({
       phase: "running",
       stage: "preparing",
-      message: "Sending the clip to the local render engine…",
+      message: "Sending media to the local render engine…",
       progress: 0,
       error: null,
       render: null,
@@ -168,7 +193,10 @@ export function useLocalRender(options: LocalRenderOptions = {}): LocalRenderHoo
     void (async () => {
       try {
         const form = new FormData();
-        form.append("file", file);
+        if (file) form.append("file", file);
+        for (const [assetId, uploaded] of fileEntries) {
+          form.append(`file:${assetId}`, uploaded, uploaded.name);
+        }
         form.append("project", JSON.stringify(project));
 
         let response: Response;

@@ -23,6 +23,15 @@ interface PreviewStageProps {
   project: StudioProject;
   styleName: string;
   video: LocalVideo | null;
+  /** First image asset in the timeline, when no video preview is available. */
+  imageUrl?: string | null;
+  /** Summary shown while the composition timeline is active. */
+  compositionSummary?: {
+    segments: number;
+    audioLayers: number;
+    durationMs: number;
+    missingFiles: number;
+  } | null;
   /** Message for validation or playback failures (shown in the source panel). */
   videoError: string | null;
   /** True only when the browser failed to decode the current clip. */
@@ -54,6 +63,8 @@ export function PreviewStage({
   project,
   styleName,
   video,
+  imageUrl,
+  compositionSummary,
   videoError,
   videoFailed,
   videoLoading,
@@ -92,6 +103,7 @@ export function PreviewStage({
   } = playback;
 
   const hasUsableVideo = Boolean(video) && !videoFailed;
+  const hasUsableImage = !hasUsableVideo && Boolean(imageUrl);
   const mode: "study" | "video" = hasUsableVideo ? "video" : "study";
   const resultActive = Boolean(showResult && result);
 
@@ -162,11 +174,39 @@ export function PreviewStage({
                 </Badge>
               ) : null}
             </>
+          ) : hasUsableImage ? (
+            <>
+              <Badge tone="live" dot>
+                Still preview · first image
+              </Badge>
+              {overlayEnabled ? (
+                <Badge tone="progress" dot>
+                  {styleName} live preview
+                </Badge>
+              ) : null}
+            </>
           ) : (
             <Badge tone="accent" dot>
               {styleName} style study · no clip loaded
             </Badge>
           )}
+          {compositionSummary && compositionSummary.segments > 0 ? (
+            <span className="rounded-full border border-line bg-white/70 px-2.5 py-1 font-mono text-[9.5px] uppercase tracking-[0.1em] text-muted">
+              Timeline · {compositionSummary.segments} seg
+              {compositionSummary.audioLayers > 0
+                ? ` · ${compositionSummary.audioLayers} audio`
+                : ""}
+              {compositionSummary.durationMs > 0
+                ? ` · ${(compositionSummary.durationMs / 1000).toFixed(1)}s`
+                : ""}
+            </span>
+          ) : null}
+          {compositionSummary && compositionSummary.missingFiles > 0 ? (
+            <Badge tone="accent" dot>
+              {compositionSummary.missingFiles} file{compositionSummary.missingFiles === 1 ? "" : "s"}{" "}
+              to re-attach
+            </Badge>
+          ) : null}
           {rendering ? (
             <Badge tone="progress" dot>
               {renderPercent === null ? "Rendering locally…" : `Rendering ${renderPercent}%`}
@@ -223,7 +263,7 @@ export function PreviewStage({
             <Grid3x3 className="size-3.5" />
             Safe guides
           </button>
-          {hasUsableVideo && !resultActive ? (
+          {(hasUsableVideo || hasUsableImage) && !resultActive ? (
             <button
               type="button"
               onClick={() => onToggleOverlay(!overlayEnabled)}
@@ -386,6 +426,43 @@ export function PreviewStage({
                   </div>
                 ) : null}
               </>
+            ) : hasUsableImage && imageUrl ? (
+              <>
+                {/* First still image preview; the video element above holds the primary video when present. */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imageUrl}
+                  alt="First image in the composition timeline"
+                  className="h-full w-full object-cover"
+                />
+                <AnimatePresence>
+                  {overlayEnabled && studyPhrase ? (
+                    <motion.div
+                      className="pointer-events-none absolute inset-0 z-20"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                    >
+                      <StyleComposition
+                        styleId={project.styleId}
+                        variant="overlay"
+                        word={studyPhrase.word}
+                        lead={studyPhrase.lead}
+                        caption={`${studyPhrase.lead} ${studyPhrase.word}`.trim()}
+                        palette={project.palette}
+                        typography={project.typography}
+                        animateWord={studyPlaying}
+                        index={overlayCycle.index}
+                        total={STUDY_PHRASES.length}
+                        label="Still concept overlay"
+                      />
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+                <span className="pointer-events-none absolute bottom-2.5 left-1/2 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/60 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.16em] text-white/80 backdrop-blur-sm">
+                  Still preview · first image · final render includes all segments
+                </span>
+              </>
             ) : videoFailed && video ? (
               <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-night px-6 text-center text-paper">
                 <span className="flex size-11 items-center justify-center rounded-full bg-white/10 text-accent">
@@ -467,6 +544,16 @@ export function PreviewStage({
             </a>
           </div>
         </div>
+      ) : hasUsableImage ? (
+        <div className="mt-3 rounded-[16px] border border-line bg-white/75 px-3 py-2.5 text-center">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+            Still image preview · {styleName}
+          </p>
+          <p className="mt-1 text-[11.5px] leading-snug text-muted">
+            This canvas shows the first still image. Generate renders the full timeline, motion,
+            titles, captions, graphics and audio locally.
+          </p>
+        </div>
       ) : (
         <TransportBar
           mode={mode}
@@ -486,9 +573,13 @@ export function PreviewStage({
         <span className="mr-1.5 inline-block size-1.5 rounded-full bg-faint align-middle" aria-hidden="true" />
         {resultActive
           ? "This is the finished MP4 rendered locally by FFmpeg. Download it or open it from your shelf below."
-          : mode === "video"
-            ? "Browser preview is approximate. Generate renders the exact style, grade, captions and sound to a local MP4."
-            : "A designed style study, not rendered footage. Import a clip to preview it here, then Generate."}
+          : compositionSummary && compositionSummary.segments > 0
+            ? compositionSummary.missingFiles > 0
+              ? "Re-attach the missing local files in Source before rendering. The timeline preview is approximate; Generate composes all segments on this machine."
+              : `Timeline preview is approximate and shows the first visual only. Generate composes all ${compositionSummary.segments} segment${compositionSummary.segments === 1 ? "" : "s"}, transitions, titles, graphics and audio layers into a local MP4.`
+            : mode === "video"
+              ? "Browser preview is approximate. Generate renders the exact style, grade, captions and sound to a local MP4."
+              : "A designed style study, not rendered footage. Import a clip to preview it here, then Generate."}
       </p>
     </section>
   );

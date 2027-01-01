@@ -4,7 +4,10 @@ import { useRef, useState } from "react";
 import {
   Check,
   Film,
+  Image as ImageIcon,
   LoaderCircle,
+  Music2,
+  Plus,
   ShieldCheck,
   TriangleAlert,
   Upload,
@@ -12,17 +15,24 @@ import {
 } from "lucide-react";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 import { STYLE_CATALOG } from "@/features/styles/catalog";
+import type { MediaAsset } from "@/features/editing/contracts";
 import type { StyleId, VideoMeta } from "../types";
 import type { LocalVideo } from "../hooks/useLocalVideo";
 import type { TranscriptionUiModel } from "../transcription-model";
+import { mediaBadgeLabel } from "../media";
 import { TranscriptionStatus } from "./TranscriptionStatus";
 
 interface SourcePanelProps {
   video: LocalVideo | null;
   meta: VideoMeta | null;
   error: string | null;
+  mediaError?: string | null;
   isLoading: boolean;
-  onSelectFile: (file: File | null | undefined) => void;
+  media: MediaAsset[];
+  hasRuntimeFile: (assetId: string) => boolean;
+  onSelectFiles: (files: File[]) => void;
+  onReattachMedia: (assetId: string, file: File) => void;
+  onRemoveMedia: (assetId: string) => void;
   onClear: () => void;
   transcription: TranscriptionUiModel;
   onSetupTranscription: () => void;
@@ -42,12 +52,23 @@ function SectionHeader({ index, title }: { index: string; title: string }) {
   );
 }
 
+function KindIcon({ kind }: { kind: MediaAsset["kind"] }) {
+  if (kind === "image") return <ImageIcon className="size-4" />;
+  if (kind === "audio") return <Music2 className="size-4" />;
+  return <Film className="size-4" />;
+}
+
 export function SourcePanel({
   video,
   meta,
   error,
+  mediaError,
   isLoading,
-  onSelectFile,
+  media,
+  hasRuntimeFile,
+  onSelectFiles,
+  onReattachMedia,
+  onRemoveMedia,
   onClear,
   transcription,
   onSetupTranscription,
@@ -59,15 +80,34 @@ export function SourcePanel({
 }: SourcePanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [pendingReattachId, setPendingReattachId] = useState<string | null>(null);
 
   function openPicker() {
+    setPendingReattachId(null);
     inputRef.current?.click();
+  }
+
+  function openReattach(assetId: string) {
+    setPendingReattachId(assetId);
+    inputRef.current?.click();
+  }
+
+  function handleFiles(fileList: FileList | null | undefined) {
+    const files = Array.from(fileList ?? []);
+    if (files.length === 0) return;
+    if (pendingReattachId) {
+      onReattachMedia(pendingReattachId, files[0]);
+    } else {
+      onSelectFiles(files);
+    }
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setIsDragging(false);
-    onSelectFile(event.dataTransfer.files?.[0]);
+    setPendingReattachId(null);
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length > 0) onSelectFiles(files);
   }
 
   function handleDragOver(event: React.DragEvent<HTMLDivElement>) {
@@ -82,93 +122,123 @@ export function SourcePanel({
     }
   }
 
-  const metaLine = video
-    ? [
-        formatBytes(video.file.size),
-        meta && meta.duration > 0 ? formatDuration(meta.duration) : null,
-        meta && meta.width > 0 ? `${meta.width}×${meta.height}` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
+  const hasVisual = media.some((asset) => asset.kind === "video" || asset.kind === "image");
+  const hasPrimaryVideo = video !== null;
 
   return (
     <div className="flex flex-col">
-      {/* ---------------------------------------------------------- */}
-      {/*  Source                                                     */}
-      {/* ---------------------------------------------------------- */}
       <section className="border-b border-line p-4 sm:p-5">
         <SectionHeader index="01" title="Source" />
 
         <input
           ref={inputRef}
           type="file"
-          accept="video/*"
+          accept="video/*,image/*,audio/*"
+          multiple
           className="sr-only"
           tabIndex={-1}
           aria-hidden="true"
           onChange={(event) => {
-            onSelectFile(event.target.files?.[0]);
+            handleFiles(event.target.files);
             event.target.value = "";
+            setPendingReattachId(null);
           }}
         />
 
-        {video ? (
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            className={cn(
-              "rounded-[16px] border border-line bg-white/80 p-3 transition-colors",
-              isDragging && "border-accent bg-accent-soft/50",
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-night text-paper">
-                {isLoading ? (
-                  <LoaderCircle className="size-4 animate-spin" />
-                ) : (
-                  <Film className="size-4" />
-                )}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-ink" title={video.file.name}>
-                  {video.file.name}
-                </p>
-                <p className="mt-1 font-mono text-[10.5px] leading-relaxed text-muted">
-                  {metaLine || (isLoading ? "Reading clip…" : "Preparing preview…")}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClear}
-                aria-label="Remove clip"
-                title="Remove clip"
-                className="-mr-1 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
+        <div
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          className={cn(
+            "rounded-[16px] transition-colors",
+            media.length > 0 && "border border-line bg-white/55 p-2",
+            media.length > 0 && isDragging && "border-accent bg-accent-soft/50",
+          )}
+        >
+          {media.length > 0 ? (
+            <ul className="space-y-1.5" aria-label="Media library">
+              {media.map((asset, index) => {
+                const attached = hasRuntimeFile(asset.id);
+                const isPrimary = asset.kind === "video" && hasPrimaryVideo && index === 0;
+                const metaParts = [
+                  mediaBadgeLabel(asset.kind),
+                  asset.sizeBytes ? formatBytes(asset.sizeBytes) : null,
+                  asset.durationMs && asset.durationMs > 0
+                    ? formatDuration(asset.durationMs / 1000)
+                    : null,
+                  asset.width && asset.height ? `${asset.width}×${asset.height}` : null,
+                ].filter(Boolean);
+                return (
+                  <li
+                    key={asset.id}
+                    className={cn(
+                      "rounded-[12px] border px-2.5 py-2",
+                      attached ? "border-line bg-white/85" : "border-accent/45 bg-accent-soft/35",
+                    )}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        className={cn(
+                          "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-[10px]",
+                          asset.kind === "audio"
+                            ? "bg-accent-soft text-accent-deep"
+                            : asset.kind === "image"
+                              ? "bg-paper-deep text-ink-soft"
+                              : "bg-night text-paper",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {asset.id === (index === 0 ? media[0]?.id : undefined) &&
+                        isLoading &&
+                        asset.kind === "video" ? (
+                          <LoaderCircle className="size-4 animate-spin" />
+                        ) : (
+                          <KindIcon kind={asset.kind} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className="truncate text-[12.5px] font-medium text-ink"
+                          title={asset.fileName}
+                        >
+                          {asset.fileName}
+                        </p>
+                        <p className="mt-0.5 font-mono text-[10px] leading-relaxed text-muted">
+                          {metaParts.join(" · ")}
+                          {isPrimary && meta?.width ? ` · preview ${meta.width}×${meta.height}` : ""}
+                        </p>
+                        {!attached ? (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10.5px] leading-snug text-accent-deep">
+                              File handle missing after reload.
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => openReattach(asset.id)}
+                              className="rounded-md bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-white transition-colors hover:bg-accent-deep"
+                            >
+                              Re-attach
+                            </button>
+                          </div>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveMedia(asset.id)}
+                        aria-label={`Remove ${asset.fileName}`}
+                        title="Remove from library"
+                        className="-mr-1 -mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
 
-            <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
-                {isDragging ? "Drop to replace" : "Local file only"}
-              </span>
-              <button
-                type="button"
-                onClick={openPicker}
-                className="rounded-lg px-2 py-1 text-[12px] font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
-              >
-                Replace clip
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div
-            onDragOver={handleDragOver}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-          >
+          {media.length === 0 ? (
             <button
               type="button"
               onClick={openPicker}
@@ -183,46 +253,70 @@ export function SourcePanel({
                 <Upload className="size-4" />
               </span>
               <span className="mt-3 text-[13.5px] font-medium text-ink">
-                {isDragging ? "Drop your clip" : "Import a clip"}
+                {isDragging ? "Drop your media" : "Import media"}
               </span>
               <span className="mt-1 text-[12px] leading-snug text-muted">
-                Drop an MP4, MOV or WebM here, or click to browse
+                Drop video, images or audio, or click to browse. Add more than one file to build a
+                timeline automatically.
               </span>
             </button>
-          </div>
-        )}
+          ) : (
+            <div className="mt-2 flex items-center justify-between gap-2 px-0.5">
+              <button
+                type="button"
+                onClick={openPicker}
+                className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-[11.5px] font-medium text-ink underline decoration-line-strong underline-offset-4 transition-colors hover:decoration-ink"
+              >
+                <Plus className="size-3.5" />
+                {isDragging ? "Drop to add" : "Add media"}
+              </button>
+              <button
+                type="button"
+                onClick={onClear}
+                className="rounded-lg px-2 py-1 text-[11px] font-medium text-muted transition-colors hover:bg-ink/5 hover:text-ink"
+              >
+                Remove all
+              </button>
+            </div>
+          )}
+        </div>
 
-        {error ? (
+        {error || mediaError ? (
           <p
             role="alert"
             className="mt-3 flex items-start gap-2 rounded-[12px] border border-accent/20 bg-accent-soft/60 px-3 py-2.5 text-[12px] leading-snug text-accent-deep"
           >
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-            <span>{error}</span>
+            <span>{error || mediaError}</span>
           </p>
         ) : null}
 
         <p className="mt-3 flex items-start gap-1.5 text-[11.5px] leading-snug text-muted">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-positive" />
-          Previewed in your browser. Transcription runs locally on this machine — nothing goes to
-          a cloud service.
+          Files stay on this machine. Multi-source compositions are composed by the local FFmpeg
+          engine; browser preview is approximate.
         </p>
 
-        <div className="mt-3">
-          <TranscriptionStatus
-            model={transcription}
-            onSetup={onSetupTranscription}
-            onRetry={onRetryTranscription}
-            onCancel={onCancelTranscription}
-            onRefresh={onRefreshTranscription}
-            compact
-          />
-        </div>
+        {hasVisual ? (
+          <div className="mt-3">
+            <TranscriptionStatus
+              model={transcription}
+              onSetup={onSetupTranscription}
+              onRetry={onRetryTranscription}
+              onCancel={onCancelTranscription}
+              onRefresh={onRefreshTranscription}
+              compact
+            />
+            {hasPrimaryVideo ? null : (
+              <p className="mt-2 text-[11px] leading-snug text-muted">
+                Transcription runs on the first video clip. Images and audio can still be composed
+                with typed captions or timeline captions.
+              </p>
+            )}
+          </div>
+        ) : null}
       </section>
 
-      {/* ---------------------------------------------------------- */}
-      {/*  Style                                                      */}
-      {/* ---------------------------------------------------------- */}
       <section className="p-4 sm:p-5">
         <SectionHeader index="02" title="Editing style" />
         <p className="-mt-1 mb-3 text-[11.5px] leading-relaxed text-muted">
@@ -296,7 +390,8 @@ export function SourcePanel({
 
         <p className="mt-3 rounded-[12px] bg-paper-deep/60 px-3 py-2.5 text-[11px] leading-relaxed text-muted">
           Switching styles applies that recipe&apos;s typography and palette defaults. Type,
-          colour, phrases and output stay available as optional fine-tunes in the inspector.
+          colour, timeline, phrases and output stay available as optional fine-tunes in the
+          inspector.
         </p>
       </section>
     </div>

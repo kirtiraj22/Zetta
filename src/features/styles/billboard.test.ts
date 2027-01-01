@@ -335,16 +335,36 @@ describe("Billboard recipe and registry", () => {
     expect(phrases[0].caption).toBe("Set your words in lights.");
   });
 
-  it("registers all five live recipes in the catalog", () => {
+  it("registers all twelve live recipes in the catalog", () => {
     expect(Object.keys(STYLE_RECIPES)).toEqual([
       "billboard",
       "eclipse",
       "layercut",
       "afterglow",
       "gridlock",
+      "documentary",
+      "newsprint",
+      "sketchbook",
+      "cinematic",
+      "retro",
+      "explainer",
+      "minimal",
     ]);
     expect(getStyleRecipe("billboard")).toBe(BILLBOARD_RECIPE);
-    for (const id of ["billboard", "eclipse", "layercut", "afterglow", "gridlock"] as const) {
+    for (const id of [
+      "billboard",
+      "eclipse",
+      "layercut",
+      "afterglow",
+      "gridlock",
+      "documentary",
+      "newsprint",
+      "sketchbook",
+      "cinematic",
+      "retro",
+      "explainer",
+      "minimal",
+    ] as const) {
       expect(getStyleRecipe(id).manifest.id).toBe(id);
       expect(getStyleRecipe(id).manifest.status).toBe("live");
     }

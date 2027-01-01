@@ -48,10 +48,12 @@ export const PLANS: readonly Plan[] = [
     badge: "Available now",
     features: [
       { label: "Studio in your browser", included: true },
-      { label: "All five live style recipes", included: true },
+      { label: "All 12 live style recipes", included: true },
+      { label: "Multi-source timeline, captions, titles & audio layers", included: true },
       { label: "Local transcription & automatic whisper.cpp setup", included: true },
       { label: "Real local FFmpeg MP4 renders (720p / 1080p)", included: true },
       { label: "Output shelf, playback & downloads", included: true },
+      { label: "Local MCP stdio server for your own AI", included: true },
       { label: "Drafts saved on this device", included: true },
     ],
     cta: { kind: "studio", label: "Open Studio" },

@@ -17,6 +17,7 @@ import type {
   StyleId,
   TypographySettings,
 } from "@/features/studio/types";
+import type { TimelineGraphic, TimelineTitle } from "@/features/editing/contracts";
 import { mixHex, shadeHex } from "@/features/studio/preview/color";
 
 export interface AssOverlayInput {
@@ -29,6 +30,10 @@ export interface AssOverlayInput {
   palette: PaletteSettings;
   typography: TypographySettings;
   projectName: string;
+  /** Structured title cards from the timeline plan. */
+  titles?: readonly TimelineTitle[];
+  /** Structured lower-thirds, stat cards, callouts, checklists and chapters. */
+  graphics?: readonly TimelineGraphic[];
 }
 
 interface Rgb {
@@ -2156,6 +2161,614 @@ function renderGridlock(ctx: PhraseContext): void {
   });
 }
 
+/* ------------------------------------------------------------------ */
+/*  Documentary — archival letterbox, serif captions, field-note stamps */
+/* ------------------------------------------------------------------ */
+
+function renderDocumentary(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const dur = endMs - startMs;
+  const ink = parseHex(bg).r > 150 ? "#0b0b0c" : bg;
+  const paper = parseHex(bg).r > 150 ? "#f4ead8" : fg;
+  const bar = Math.max(54 * u, H * 0.075);
+
+  // Archival tint + letterbox frame.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: H, color: "#000000", opacity: 0.1, layer: 0 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: bar, color: ink, layer: 6 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: H - bar, w: W, h: bar, color: ink, layer: 6 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: bar, w: W, h: 2.5 * u, color: accent, opacity: 0.5, layer: 7 });
+
+  // Field-note top strip.
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "ZETTA / DOCUMENTARY", x: 42 * u, y: bar / 2,
+    alignment: 4, size: 18 * u, font: MONO, color: paper, opacity: 0.86, spacing: 3 * u, layer: 8,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration,
+    text: `FIELD ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
+    x: W - 42 * u, y: bar / 2, alignment: 6, size: 18 * u, font: MONO, color: accent, spacing: 2 * u, layer: 8,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "A LOCAL STUDY IN FACT & MEMORY", x: 42 * u, y: H - bar / 2,
+    alignment: 4, size: 16 * u, font: MONO, color: paper, opacity: 0.58, spacing: 2.4 * u, layer: 8,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `TC 00:00:${String(Math.min(59, Math.round(index * 2.3))).padStart(2, "0")}`,
+    x: W - 42 * u, y: H - bar / 2, alignment: 6, size: 16 * u, font: MONO, color: paper, opacity: 0.58,
+    spacing: 2 * u, layer: 8,
+  });
+
+  // Evidence plate behind the subject with a serif pull-word.
+  const word = sentenceCase(
+    typographyCase(phrase.word, ctx.typography),
+  );
+  const plateW = W * 0.78;
+  const plateX = (W - plateW) / 2;
+  const plateY = H * 0.26;
+  const plateH = 150 * u;
+  buf.shape({
+    startMs, endMs, x: plateX, y: plateY, w: plateW, h: plateH, color: ink, opacity: 0.62,
+    borderColor: accent, borderOpacity: 0.55, borderWidth: 1.5 * u, layer: 9, fadeIn: 220, fadeOut: 260,
+    move: [plateX, plateY + 12 * u, plateX, plateY, 0, 320],
+  });
+  buf.shape({ startMs, endMs, x: plateX, y: plateY, w: 5 * u, h: plateH, color: accent, layer: 10, fadeIn: 200, fadeOut: 260 });
+  const wordSize = fitFontSize(word, plateW - 96 * u, Math.min(92 * u, H * 0.085), 0.43, 42 * u);
+  buf.text({
+    startMs: startMs + 60, endMs, text: word, x: W / 2, y: plateY + plateH / 2 - 6 * u,
+    size: wordSize, font: SERIF, color: paper, italic: true, layer: 11, fadeIn: 260, fadeOut: 240,
+    move: [W / 2, plateY + plateH / 2 - 6 * u + 8 * u, W / 2, plateY + plateH / 2 - 6 * u, 0, 420],
+  });
+
+  // Serif caption card above the bottom bar.
+  const caption = phrase.caption || phrase.lead || word;
+  const capFontSize = Math.min(34 * u, (W - 140 * u) / Math.max(12, caption.length) * 1.65);
+  const capY = H - bar - 86 * u;
+  const capH = 118 * u;
+  buf.shape({
+    startMs, endMs, x: 42 * u, y: capY, w: W - 84 * u, h: capH, color: ink, opacity: 0.82,
+    layer: 9, fadeIn: 140, fadeOut: 180, move: [42 * u, capY + 16 * u, 42 * u, capY, 0, 220],
+  });
+  buf.shape({ startMs, endMs, x: 42 * u, y: capY, w: 4 * u, h: capH, color: accent, layer: 10 });
+  const capMarkup = captionMarkup(
+    caption, phrase.emphasis ?? [], paper,
+    highlightTag(SERIF, Math.max(22 * u, capFontSize), accent, false),
+    resetTag(SERIF, Math.max(22 * u, capFontSize), paper, false),
+  );
+  buf.text({
+    startMs: startMs + 50, endMs, text: capMarkup, raw: true, x: 42 * u + 28 * u, y: capY + capH / 2,
+    alignment: 4, size: Math.max(22 * u, capFontSize), font: SERIF, color: paper, layer: 11,
+    fadeIn: 160, fadeOut: 140,
+  });
+  // Tiny duration bar.
+  buf.shape({
+    startMs, endMs: endMs - 20, x: 42 * u, y: capY + capH - 6 * u,
+    w: Math.max(8 * u, (W - 84 * u) * Math.min(1, dur / 4200)), h: 3 * u, color: accent, opacity: 0.8, layer: 11,
+  });
+}
+
+function typographyCase(value: string, typography: TypographySettings): string {
+  return typography.uppercase ? value.toUpperCase() : value;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Newsprint — masthead, column rules, red ink ticker                  */
+/* ------------------------------------------------------------------ */
+
+function renderNewsprint(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const paper = parseHex(bg).r > 160 ? bg : "#f1ece0";
+  const ink = parseHex(bg).r > 160 ? fg : "#16130f";
+  const topH = 118 * u;
+  const bottomH = 184 * u;
+  const videoTop = topH;
+  const videoBottom = H - bottomH;
+
+  // Paper masthead.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: topH, color: paper, layer: 7 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: topH - 5 * u, w: W, h: 5 * u, color: ink, layer: 8 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 34 * u, y: topH * 0.56, w: W - 68 * u, h: 1.5 * u, color: ink, opacity: 0.5, layer: 8 });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "THE ZETTA EDITION", x: 34 * u, y: topH * 0.31,
+    alignment: 4, size: 34 * u, font: SERIF, color: ink, bold: true, spacing: 1.5 * u, layer: 9,
+  });
+  const stampW = 150 * u;
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: W - 34 * u - stampW, y: topH * 0.65, w: stampW, h: 26 * u, color: accent, layer: 8 });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `NO. ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
+    x: W - 34 * u - stampW / 2, y: topH * 0.65 + 13 * u, size: 16 * u, font: MONO, color: paper, bold: true, spacing: 1.5 * u, layer: 9,
+  });
+
+  // Column rules over the footage, with a paper headline card.
+  for (const fraction of [1 / 3, 2 / 3]) {
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: W * fraction - 1.5 * u, y: videoTop,
+      w: 3 * u, h: Math.max(0, videoBottom - videoTop), color: paper, opacity: 0.34, layer: 6,
+    });
+  }
+  const cardW = W - 68 * u;
+  const cardH = 168 * u;
+  const cardX = 34 * u;
+  const cardY = videoTop + 54 * u;
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: cardX, y: cardY, w: cardW, h: cardH, color: paper,
+    borderColor: ink, borderOpacity: 0.9, borderWidth: 3 * u, layer: 8,
+  });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: cardX, y: cardY, w: 16 * u, h: cardH, color: accent, layer: 9 });
+  const word = typographyCase(phrase.word, ctx.typography).toUpperCase();
+  const wordSize = fitFontSize(word, cardW - 88 * u, Math.min(118 * u, H * 0.105), ctx.displayAdvance, 44 * u);
+  buf.text({
+    startMs: startMs + 40, endMs, text: word, x: cardX + 38 * u, y: cardY + cardH * 0.46,
+    alignment: 4, size: wordSize, font: ctx.displayFont, color: ink, layer: 10,
+    fadeIn: 70, fadeOut: 100, move: [cardX + 58 * u, cardY + cardH * 0.46, cardX + 38 * u, cardY + cardH * 0.46, 0, 160],
+  });
+  const lead = sentenceCase(phrase.lead);
+  buf.text({
+    startMs: startMs + 110, endMs, text: lead, x: cardX + 40 * u, y: cardY + cardH * 0.8,
+    alignment: 4, size: 22 * u, font: MONO, color: ink, opacity: 0.72, layer: 10, fadeIn: 160, fadeOut: 100,
+  });
+
+  // Ticker caption footer with black rule and red label.
+  const footY = H - bottomH;
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: footY, w: W, h: bottomH, color: paper, layer: 7 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: footY, w: W, h: 5 * u, color: ink, layer: 8 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 34 * u, y: footY + 30 * u, w: 168 * u, h: 36 * u, color: accent, layer: 8 });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "LATE EDITION", x: 34 * u + 84 * u, y: footY + 48 * u,
+    size: 16 * u, font: MONO, color: paper, bold: true, spacing: 1 * u, layer: 9,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "● LIVE FROM THE LOCAL DESK", x: W - 34 * u, y: footY + 48 * u,
+    alignment: 6, size: 16 * u, font: MONO, color: ink, opacity: 0.62, spacing: 1 * u, layer: 9,
+  });
+  const caption = phrase.caption || phrase.lead || word;
+  const capSize = Math.min(46 * u, (W - 100 * u) / Math.max(12, caption.length) * 1.15);
+  const capY = footY + 112 * u;
+  const capMarkup = captionMarkup(
+    caption, phrase.emphasis ?? [], ink,
+    highlightTag(SANS, Math.max(24 * u, capSize), accent, true),
+    resetTag(SANS, Math.max(24 * u, capSize), ink, true),
+    { uppercase: true },
+  );
+  buf.text({
+    startMs: startMs + 40, endMs, text: capMarkup, raw: true, x: W / 2, y: capY,
+    size: Math.max(24 * u, capSize), font: SANS, color: ink, layer: 10, fadeIn: 90, fadeOut: 100,
+  });
+  buf.shape({
+    startMs, endMs, x: 34 * u, y: capY + 36 * u, w: Math.max(20 * u, (W - 68 * u) * Math.min(1, (endMs - startMs) / 3000)),
+    h: 4 * u, color: accent, layer: 10,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Sketchbook — paper grid, tilted cards, marker underlines            */
+/* ------------------------------------------------------------------ */
+
+function renderSketchbook(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const paper = parseHex(bg).r > 160 ? bg : "#f5efdc";
+  const ink = parseHex(bg).r > 160 ? fg : "#2a2620";
+  const dur = endMs - startMs;
+
+  // Warm paper wash + faint notebook grid + red margin line.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: H, color: paper, opacity: 0.18, layer: 0 });
+  for (let i = 1; i < 7; i += 1) {
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: 0, y: (H * i) / 7, w: W, h: 1.5 * u,
+      color: ink, opacity: 0.11, layer: 1,
+    });
+  }
+  bufferGridVertical(buf, W, H, u, ink);
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 96 * u, y: 0, w: 2.5 * u, h: H, color: accent, opacity: 0.55, layer: 2 });
+  for (let i = 0; i < 5; i += 1) {
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: 44 * u, y: H * 0.18 + i * 128 * u, w: 22 * u, h: 22 * u,
+      color: paper, borderColor: ink, borderOpacity: 0.4, borderWidth: 2 * u, layer: 2,
+    });
+  }
+
+  // Header note.
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "SKETCHBOOK / WORKING NOTES", x: 128 * u, y: 54 * u,
+    alignment: 4, size: 20 * u, font: MONO, color: ink, opacity: 0.72, spacing: 2 * u, layer: 4,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `PAGE ${String(index + 1).padStart(2, "0")} OF ${String(total).padStart(2, "0")}`,
+    x: W - 42 * u, y: 54 * u, alignment: 6, size: 18 * u, font: MONO, color: accent, spacing: 1.5 * u, layer: 4,
+  });
+
+  // Tilted sketch card with marker underline and a hand-written feel.
+  const cardW = W - 156 * u;
+  const cardH = 226 * u;
+  const cardX = 126 * u;
+  const cardY = H * 0.2;
+  const tilt = index % 2 === 0 ? -1.2 : 1.1;
+  buf.shape({
+    startMs, endMs, x: cardX, y: cardY, w: cardW, h: cardH, color: paper, opacity: 0.93,
+    borderColor: ink, borderOpacity: 0.42, borderWidth: 2.5 * u, layer: 6, fadeIn: 180, fadeOut: 220,
+    move: [cardX + 14 * u, cardY + 18 * u, cardX, cardY, 0, 260],
+  });
+  buf.shape({
+    startMs, endMs, x: cardX + 28 * u, y: cardY + cardH * 0.68, w: cardW * 0.54,
+    h: 18 * u, color: accent, opacity: 0.34, layer: 7, fadeIn: 180, fadeOut: 220,
+  });
+  const word = typographyCase(phrase.word, ctx.typography);
+  const wordSize = fitFontSize(word, cardW - 96 * u, Math.min(112 * u, H * 0.1), 0.5, 44 * u);
+  buf.text({
+    startMs: startMs + 40, endMs, text: word, x: cardX + cardW / 2, y: cardY + cardH * 0.42,
+    size: wordSize, font: SERIF, color: ink, italic: true,
+    rotateZ: tilt, layer: 8, fadeIn: 160, fadeOut: 180,
+  });
+  buf.text({
+    startMs: startMs + 120, endMs, text: `— ${sentenceCase(phrase.lead)}`, x: cardX + 42 * u, y: cardY + cardH * 0.82,
+    alignment: 4, size: 25 * u, font: SANS, color: ink, opacity: 0.82, layer: 8, fadeIn: 200, fadeOut: 180,
+  });
+  buf.text({
+    startMs: startMs + 60, endMs, text: "✦", x: W - 120 * u, y: cardY + 28 * u, size: 38 * u,
+    font: SANS, color: accent, layer: 8, fadeIn: 180, fadeOut: 180,
+  });
+
+  // Bottom note strip with a pencil underline.
+  const caption = phrase.caption || phrase.lead || word;
+  const capSize = Math.min(34 * u, (W - 190 * u) / Math.max(14, caption.length) * 1.55);
+  const capY = H * 0.665;
+  const capX = 126 * u;
+  buf.shape({
+    startMs, endMs, x: capX, y: capY - 34 * u, w: W - capX - 40 * u, h: 68 * u, color: paper,
+    opacity: 0.78, layer: 6, fadeIn: 160, fadeOut: 200,
+  });
+  const capMarkup = captionMarkup(
+    caption, phrase.emphasis ?? [], ink,
+    highlightTag(SERIF, Math.max(22 * u, capSize), accent, false, true),
+    resetTag(SERIF, Math.max(22 * u, capSize), ink, false, true),
+  );
+  buf.text({
+    startMs: startMs + 50, endMs, text: capMarkup, raw: true, x: capX + 14 * u, y: capY,
+    alignment: 4, size: Math.max(22 * u, capSize), font: SERIF, color: ink, layer: 8, fadeIn: 160, fadeOut: 160,
+  });
+  buf.shape({
+    startMs: startMs + 60, endMs, x: capX + 16 * u, y: capY + 34 * u,
+    w: Math.min(W - capX - 80 * u, Math.max(40 * u, (W - capX - 80 * u) * Math.min(1, dur / 3400))),
+    h: 5 * u, color: accent, opacity: 0.75, layer: 8,
+  });
+}
+
+function bufferGridVertical(buf: AssBuilder, W: number, H: number, u: number, ink: string): void {
+  for (let i = 1; i < 5; i += 1) {
+    buf.shape({
+      startMs: 0, endMs: Number.MAX_SAFE_INTEGER, x: (W * i) / 5, y: 0, w: 1.5 * u,
+      h: H, color: ink, opacity: 0.07, layer: 1,
+    });
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Cinematic — scope bars, anamorphic flare, wide tracked titles       */
+/* ------------------------------------------------------------------ */
+
+function renderCinematic(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const ink = parseHex(bg).r > 120 ? "#050708" : bg;
+  const paper = fg;
+  const bar = Math.max(74 * u, H * 0.095);
+  const frameBottom = H - bar;
+
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: bar, color: ink, layer: 8 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: H - bar, w: W, h: bar, color: ink, layer: 8 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: bar, w: W, h: 2 * u, color: accent, opacity: 0.38, layer: 9 });
+
+  // Anamorphic flare band sweeping slowly behind the title.
+  const flareW = W * 0.82;
+  const flareX = (W - flareW) / 2;
+  const flareY = H * 0.33;
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: flareX, y: flareY, w: flareW, h: 3 * u, color: accent,
+    opacity: 0.5, layer: 3, move: [flareX - 30 * u, flareY, flareX + 30 * u, flareY],
+  });
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: flareX + 90 * u, y: flareY - 14 * u, w: flareW * 0.58,
+    h: 32 * u, color: accent, opacity: 0.1, layer: 2, move: [flareX + 60 * u, flareY - 14 * u, flareX + 120 * u, flareY - 14 * u],
+  });
+
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "A ZETTA FILM", x: W / 2, y: bar / 2 + 2 * u,
+    size: 17 * u, font: MONO, color: paper, opacity: 0.64, spacing: 5 * u, layer: 10,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `SCENE ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
+    x: W - 40 * u, y: H - bar / 2, alignment: 6, size: 16 * u, font: MONO, color: paper, opacity: 0.56,
+    spacing: 2.5 * u, layer: 10,
+  });
+
+  const word = typographyCase(phrase.word, ctx.typography).toUpperCase();
+  const wordSize = fitFontSize(word, W - 100 * u, Math.min(144 * u, H * 0.13), ctx.displayAdvance, 54 * u);
+  const titleY = H * 0.48;
+  buf.text({
+    startMs, endMs, text: word, x: W / 2, y: titleY, size: wordSize, font: ctx.displayFont,
+    color: paper, spacing: 3 * u, shadowColor: "#000000", shadowOpacity: 0.7, shadow: 6 * u,
+    layer: 12, fadeIn: 320, fadeOut: 360, scaleIn: { from: 108, durationMs: 620 },
+    move: [W / 2, titleY, W / 2, titleY - 10 * u],
+  });
+  const ruleW = Math.min(W * 0.34, 280 * u);
+  buf.shape({
+    startMs: startMs + 120, endMs, x: (W - ruleW) / 2, y: titleY + wordSize * 0.62, w: ruleW,
+    h: 2.5 * u, color: accent, opacity: 0.9, layer: 12, fadeIn: 300, fadeOut: 300,
+  });
+  const lead = sentenceCase(phrase.lead);
+  buf.text({
+    startMs: startMs + 180, endMs, text: lead, x: W / 2, y: titleY + wordSize * 0.62 + 34 * u,
+    size: 22 * u, font: MONO, color: accent, opacity: 0.92, spacing: 2.4 * u, layer: 12, fadeIn: 320, fadeOut: 280,
+  });
+
+  // Subtitle inside the bottom of the scope frame, above the lower bar.
+  const caption = phrase.caption || phrase.lead || word;
+  const capSize = Math.min(31 * u, (W - 100 * u) / Math.max(14, caption.length) * 1.7);
+  buf.text({
+    startMs: startMs + 100, endMs, text: caption, x: W / 2, y: frameBottom - 52 * u,
+    size: Math.max(20 * u, capSize), font: SANS, color: paper, borderColor: "#000000",
+    borderOpacity: 0.55, borderWidth: 2 * u, layer: 11, fadeIn: 250, fadeOut: 260,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "LOCAL ENGINE / CINEMATIC", x: 40 * u, y: H - bar / 2,
+    alignment: 4, size: 15 * u, font: MONO, color: paper, opacity: 0.45, spacing: 2.5 * u, layer: 10,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Retro — VHS scanlines, chroma offset, channel bug                   */
+/* ------------------------------------------------------------------ */
+
+function renderRetro(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const purple = parseHex(bg).r < 120 ? bg : "#160b24";
+  const cyan = "#36e0f2";
+  const paper = fg;
+
+  // Scanlines + tracking bar.
+  for (let i = 0; i < 16; i += 1) {
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: 0, y: (H * i) / 16 + (i % 3) * 2 * u,
+      w: W, h: 2 * u, color: "#000000", opacity: 0.22, layer: 1,
+    });
+  }
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: 0, y: (H * 0.13) % H, w: W, h: 6 * u,
+    color: paper, opacity: 0.14, layer: 2, move: [0, H * 0.12, 0, H * 0.9],
+  });
+
+  // Channel bug and timestamp.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: W - 156 * u, y: 40 * u, w: 118 * u, h: 46 * u, color: accent, layer: 6 });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "CH 03", x: W - 97 * u, y: 63 * u, size: 22 * u,
+    font: MONO, color: purple, bold: true, spacing: 1.5 * u, layer: 7,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `● REC 00:0${Math.min(9, index)}:${String((index * 17) % 60).padStart(2, "0")}`,
+    x: 42 * u, y: H - 38 * u, alignment: 4, size: 20 * u, font: MONO, color: paper, opacity: 0.86,
+    spacing: 1.5 * u, layer: 7,
+  });
+
+  const word = typographyCase(phrase.word, ctx.typography).toUpperCase();
+  const wordSize = fitFontSize(word, W - 110 * u, Math.min(158 * u, H * 0.14), ctx.displayAdvance, 60 * u);
+  const wordX = W / 2;
+  const wordY = H * 0.23;
+  const drift = index % 2 === 0 ? 10 * u : -10 * u;
+
+  // Chroma-offset shadows + main word.
+  buf.text({
+    startMs, endMs, text: word, x: wordX - 9 * u, y: wordY + 7 * u, size: wordSize, font: ctx.displayFont,
+    color: cyan, opacity: 0.72, layer: 8, fadeIn: 60, fadeOut: 90,
+    move: [wordX - 9 * u + drift, wordY + 7 * u, wordX - 9 * u - drift, wordY + 7 * u],
+  });
+  buf.text({
+    startMs, endMs, text: word, x: wordX + 9 * u, y: wordY - 5 * u, size: wordSize, font: ctx.displayFont,
+    color: accent, opacity: 0.78, layer: 8, fadeIn: 60, fadeOut: 90,
+  });
+  buf.text({
+    startMs, endMs, text: word, x: wordX, y: wordY, size: wordSize, font: ctx.displayFont,
+    color: paper, shadowColor: purple, shadowOpacity: 0.95, shadow: 8 * u, layer: 9,
+    fadeIn: 60, fadeOut: 90, scaleIn: { from: 116, durationMs: 150 },
+  });
+
+  const lead = phrase.lead.toUpperCase();
+  buf.text({
+    startMs: startMs + 60, endMs, text: `>> ${lead} <<`, x: 42 * u, y: wordY + wordSize * 0.72,
+    alignment: 4, size: 25 * u, font: MONO, color: cyan, opacity: 0.9, spacing: 1.5 * u, layer: 9,
+    fadeIn: 80, fadeOut: 100,
+  });
+
+  // VHS caption tag at lower edge.
+  const caption = (phrase.caption || phrase.lead || word).toUpperCase();
+  const capSize = Math.min(36 * u, (W - 100 * u) / Math.max(12, caption.length) * 1.35);
+  const tagW = Math.min(W - 84 * u, Math.max(260 * u, caption.length * capSize * 0.62 + 48 * u));
+  const tagX = (W - tagW) / 2;
+  const tagY = H - 152 * u;
+  buf.shape({
+    startMs, endMs, x: tagX, y: tagY, w: tagW, h: 62 * u, color: accent, opacity: 0.94,
+    layer: 8, fadeIn: 70, fadeOut: 100, move: [tagX - 20 * u, tagY, tagX, tagY, 0, 140],
+  });
+  const capMarkup = captionMarkup(
+    caption, phrase.emphasis ?? [], purple,
+    highlightTag(MONO, Math.max(20 * u, capSize), "#ffffff", true),
+    resetTag(MONO, Math.max(20 * u, capSize), purple, true),
+  );
+  buf.text({
+    startMs: startMs + 30, endMs, text: capMarkup, raw: true, x: W / 2, y: tagY + 31 * u,
+    size: Math.max(20 * u, capSize), font: MONO, color: purple, layer: 9, fadeIn: 80, fadeOut: 100,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `PLAY ▶  SP 00:${String(index + 1).padStart(2, "0")}/${String(total).padStart(2, "0")}`,
+    x: W - 42 * u, y: H - 38 * u, alignment: 6, size: 20 * u, font: MONO, color: paper, opacity: 0.72, layer: 7,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Explainer — blueprint step rail, diagram cards, clean captions      */
+/* ------------------------------------------------------------------ */
+
+function renderExplainer(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const paper = parseHex(bg).r > 170 ? bg : "#f3f6fa";
+  const ink = parseHex(bg).r > 170 ? fg : "#0e1b2a";
+  const panel = mixHex(paper, "#ffffff", 0.55);
+
+  // Light blueprint wash and subtle grid.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 0, w: W, h: 56 * u, color: paper, opacity: 0.92, layer: 5 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: 0, y: 56 * u, w: W, h: 2 * u, color: accent, opacity: 0.7, layer: 6 });
+  for (let i = 1; i < 8; i += 1) {
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: 0, y: (H * i) / 8, w: W, h: 1 * u,
+      color: ink, opacity: 0.05, layer: 1,
+    });
+  }
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "ZETTA / EXPLAINER BLUEPRINT", x: 36 * u, y: 29 * u,
+    alignment: 4, size: 19 * u, font: MONO, color: ink, bold: true, spacing: 1.8 * u, layer: 7,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `STEP ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`,
+    x: W - 36 * u, y: 29 * u, alignment: 6, size: 19 * u, font: MONO, color: accent, bold: true, spacing: 1.5 * u, layer: 7,
+  });
+
+  // Numbered step rail on the left with connectors.
+  const railX = 64 * u;
+  const railTop = H * 0.18;
+  const railBottom = H * 0.68;
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: railX - 2 * u, y: railTop, w: 4 * u, h: railBottom - railTop, color: ink, opacity: 0.14, layer: 4 });
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: railX - 2 * u, y: railTop, w: 4 * u,
+    h: Math.max(20 * u, (railBottom - railTop) * ((index + 1) / Math.max(1, total))), color: accent, layer: 5,
+  });
+  for (let i = 0; i < Math.min(4, Math.max(total, 3)); i += 1) {
+    const y = railTop + i * ((railBottom - railTop) / Math.max(1, Math.min(4, Math.max(total, 3)) - 1));
+    const active = i <= Math.min(index, 3);
+    buf.shape({
+      startMs: 0, endMs: ctx.bufDuration, x: railX - 18 * u, y: y - 18 * u, w: 36 * u, h: 36 * u,
+      color: active ? accent : paper, borderColor: active ? accent : ink, borderOpacity: 0.4, borderWidth: 2 * u, layer: 5,
+    });
+    buf.text({
+      startMs: 0, endMs: ctx.bufDuration, text: String(i + 1), x: railX, y, size: 21 * u, font: MONO,
+      color: active ? paper : ink, bold: true, layer: 6,
+    });
+  }
+
+  // Diagram card with key word + check rows derived from the phrase.
+  const cardX = 108 * u;
+  const cardY = H * 0.17;
+  const cardW = W - cardX - 36 * u;
+  const cardH = 266 * u;
+  buf.shape({
+    startMs, endMs, x: cardX, y: cardY, w: cardW, h: cardH, color: panel, opacity: 0.95,
+    borderColor: accent, borderOpacity: 0.55, borderWidth: 2.5 * u, layer: 6, fadeIn: 160, fadeOut: 200,
+    scaleIn: { from: 97, durationMs: 220 },
+  });
+  buf.shape({ startMs, endMs, x: cardX, y: cardY, w: cardW, h: 8 * u, color: accent, layer: 7 });
+  const word = typographyCase(phrase.word, ctx.typography);
+  const wordSize = fitFontSize(word, cardW - 64 * u, Math.min(92 * u, H * 0.08), 0.58, 42 * u);
+  buf.text({
+    startMs: startMs + 40, endMs, text: word, x: cardX + 30 * u, y: cardY + cardH * 0.35,
+    alignment: 4, size: wordSize, font: ctx.displayFont, color: accent, layer: 8, fadeIn: 180, fadeOut: 180,
+  });
+  buf.text({
+    startMs: startMs + 80, endMs, text: sentenceCase(phrase.lead), x: cardX + 30 * u, y: cardY + cardH * 0.63,
+    alignment: 4, size: 26 * u, font: SANS, color: ink, opacity: 0.86, layer: 8, fadeIn: 200, fadeOut: 180,
+  });
+  const tokens = (phrase.caption || phrase.lead || word).split(/\s+/).filter(Boolean).slice(0, 3);
+  tokens.forEach((token, i) => {
+    const ty = cardY + cardH + 26 * u + i * 38 * u;
+    buf.shape({
+      startMs: startMs + 100 + i * 80, endMs, x: cardX + 26 * u, y: ty - 12 * u, w: 24 * u, h: 24 * u,
+      color: accent, opacity: i === 0 ? 0.95 : 0.38, layer: 7,
+    });
+    buf.text({
+      startMs: startMs + 100 + i * 80, endMs, text: token.replace(/[.,!?;:]+$/g, ""), x: cardX + 64 * u, y: ty,
+      alignment: 4, size: 21 * u, font: MONO, color: ink, opacity: 0.84, layer: 8,
+    });
+  });
+
+  // Clean step caption at the bottom with blue marker.
+  const caption = phrase.caption || phrase.lead || word;
+  const capSize = Math.min(35 * u, (W - 110 * u) / Math.max(12, caption.length) * 1.55);
+  const capY = H - 138 * u;
+  buf.shape({
+    startMs, endMs, x: 36 * u, y: capY - 46 * u, w: W - 72 * u, h: 84 * u, color: paper, opacity: 0.94,
+    borderColor: ink, borderOpacity: 0.12, borderWidth: 1.5 * u, layer: 6, fadeIn: 120, fadeOut: 140,
+  });
+  buf.shape({ startMs, endMs, x: 36 * u, y: capY - 46 * u, w: 6 * u, h: 84 * u, color: accent, layer: 7 });
+  const capMarkup = captionMarkup(
+    caption, phrase.emphasis ?? [], ink,
+    highlightTag(SANS, Math.max(22 * u, capSize), accent, true),
+    resetTag(SANS, Math.max(22 * u, capSize), ink, true),
+  );
+  buf.text({
+    startMs: startMs + 30, endMs, text: capMarkup, raw: true, x: 60 * u, y: capY - 4 * u,
+    alignment: 4, size: Math.max(22 * u, capSize), font: SANS, color: ink, layer: 8, fadeIn: 140, fadeOut: 140,
+  });
+  buf.shape({
+    startMs: 0, endMs: ctx.bufDuration, x: 36 * u, y: H - 34 * u, w: W - 72 * u, h: 5 * u,
+    color: ink, opacity: 0.12, layer: 5,
+  });
+  buf.shape({
+    startMs, endMs, x: 36 * u, y: H - 34 * u, w: Math.max(20 * u, (W - 72 * u) * Math.min(1, (endMs - startMs) / 3200)),
+    h: 5 * u, color: accent, layer: 6,
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/*  Minimal — whitespace, hairline rules, quiet fades                   */
+/* ------------------------------------------------------------------ */
+
+function renderMinimal(ctx: PhraseContext): void {
+  const { buf, W, H, u, bg, fg, accent, phrase, startMs, endMs, total, index } = ctx;
+  const ink = parseHex(bg).r > 170 ? fg : "#121212";
+  const left = 88 * u;
+  const right = W - 88 * u;
+
+  // Hairline top/bottom rules and tiny metadata.
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: left, y: 92 * u, w: right - left, h: 1.5 * u, color: ink, opacity: 0.28, layer: 5 });
+  buf.shape({ startMs: 0, endMs: ctx.bufDuration, x: left, y: H - 92 * u, w: right - left, h: 1.5 * u, color: ink, opacity: 0.28, layer: 5 });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: "ZETTA / MINIMAL", x: left, y: 54 * u, alignment: 4,
+    size: 16 * u, font: MONO, color: ink, opacity: 0.6, spacing: 3 * u, layer: 6,
+  });
+  buf.text({
+    startMs: 0, endMs: ctx.bufDuration, text: `${String(index + 1).padStart(2, "0")} — ${String(total).padStart(2, "0")}`,
+    x: right, y: 54 * u, alignment: 6, size: 16 * u, font: MONO, color: ink, opacity: 0.55, spacing: 2 * u, layer: 6,
+  });
+
+  // One calm, generously spaced sentence in the middle of the frame.
+  const word = typographyCase(phrase.word, ctx.typography);
+  const wordSize = fitFontSize(word, right - left, Math.min(102 * u, H * 0.092), 0.56, 40 * u);
+  const centerY = H * 0.36;
+  buf.shape({
+    startMs, endMs, x: left, y: centerY - 72 * u, w: 42 * u, h: 4 * u, color: accent, layer: 7,
+    fadeIn: 500, fadeOut: 500,
+  });
+  buf.text({
+    startMs: startMs + 120, endMs: endMs - 80, text: word, x: left, y: centerY,
+    alignment: 4, size: wordSize, font: SANS, color: ink, bold: false, spacing: 0.5 * u,
+    layer: 8, fadeIn: 420, fadeOut: 460, move: [left, centerY + 12 * u, left, centerY, 0, 900],
+  });
+  const lead = sentenceCase(phrase.lead);
+  buf.text({
+    startMs: startMs + 260, endMs: endMs - 100, text: lead, x: left, y: centerY + wordSize * 0.72,
+    alignment: 4, size: 26 * u, font: SERIF, italic: true, color: ink, opacity: 0.68, layer: 8,
+    fadeIn: 460, fadeOut: 420,
+  });
+
+  // Quiet caption low in the text column.
+  const caption = phrase.caption || phrase.lead || word;
+  const capSize = Math.min(26 * u, (right - left) / Math.max(14, caption.length) * 1.7);
+  buf.shape({
+    startMs, endMs, x: left, y: H - 188 * u, w: 28 * u, h: 2.5 * u, color: accent, opacity: 0.9, layer: 7,
+    fadeIn: 260, fadeOut: 260,
+  });
+  buf.text({
+    startMs: startMs + 100, endMs: endMs - 80, text: caption, x: left, y: H - 148 * u,
+    alignment: 4, size: Math.max(20 * u, capSize), font: SANS, color: ink, opacity: 0.82, spacing: 0.6 * u,
+    layer: 8, fadeIn: 320, fadeOut: 320,
+  });
+}
+
 function renderStyle(ctx: PhraseContext): void {
   switch (ctx.styleId) {
     case "billboard":
@@ -2173,7 +2786,312 @@ function renderStyle(ctx: PhraseContext): void {
     case "gridlock":
       renderGridlock(ctx);
       break;
+    case "documentary":
+      renderDocumentary(ctx);
+      break;
+    case "newsprint":
+      renderNewsprint(ctx);
+      break;
+    case "sketchbook":
+      renderSketchbook(ctx);
+      break;
+    case "cinematic":
+      renderCinematic(ctx);
+      break;
+    case "retro":
+      renderRetro(ctx);
+      break;
+    case "explainer":
+      renderExplainer(ctx);
+      break;
+    case "minimal":
+      renderMinimal(ctx);
+      break;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Structured titles + motion graphics from the editing plan          */
+/* ------------------------------------------------------------------ */
+
+function fitCueText(text: string, maxWidth: number, maxSize: number, advance: number, minSize = 22): number {
+  return Math.max(minSize, Math.min(maxSize, maxWidth / Math.max(1, Array.from(text).length * advance)));
+}
+
+function renderTitleCues(buf: AssBuilder, input: AssOverlayInput): void {
+  const { width: W, height: H, palette, typography } = input;
+  const u = Math.min(W, H) / 1080;
+  const ink = palette.background;
+  const paper = palette.foreground;
+  const accent = palette.accent;
+  const titles = input.titles ?? [];
+  const darkBg = parseHex(palette.background).r < 150;
+  const plate = darkBg ? shadeHex(ink, 0.12) : mixHex(ink, "#000000", 0.06);
+
+  titles.forEach((title, index) => {
+    const { startMs, endMs } = title;
+    if (endMs <= startMs) return;
+    const position = title.position ?? "lower";
+    const maxWidth = W - 140 * u;
+    const advance = input.styleId === "cinematic" || input.styleId === "minimal" ? 0.58 : 0.52;
+    const size = fitCueText(title.text, maxWidth, Math.min(96 * u, H * 0.085), advance, 32 * u) * typography.scale;
+
+    if (position === "full") {
+      buf.shape({
+        startMs, endMs, x: 0, y: 0, w: W, h: H, color: ink, opacity: 0.9,
+        layer: 60, fadeIn: 220, fadeOut: 260,
+      });
+      buf.shape({
+        startMs: startMs + 80, endMs: endMs - 80, x: W * 0.14, y: H * 0.38,
+        w: W * 0.16, h: 4 * u, color: accent, layer: 61, fadeIn: 240, fadeOut: 240,
+      });
+      buf.text({
+        startMs: startMs + 100, endMs: endMs - 90, text: title.kicker ?? "TITLE", x: W / 2, y: H * 0.34,
+        size: 21 * u, font: MONO, color: accent, spacing: 3 * u, layer: 62, fadeIn: 240, fadeOut: 240,
+      });
+      buf.text({
+        startMs: startMs + 60, endMs: endMs - 70, text: title.text, x: W / 2, y: H * 0.49,
+        size, font: input.styleId === "newsprint" ? input.typography.fontId === "anton" ? "Anton" : SANS : SERIF,
+        color: paper, italic: input.styleId === "documentary" || input.styleId === "minimal", layer: 63,
+        fadeIn: 260, fadeOut: 260, move: [W / 2, H * 0.49 + 18 * u, W / 2, H * 0.49, 0, 520],
+      });
+      buf.shape({
+        startMs: startMs + 120, endMs: endMs - 100, x: W * 0.42, y: H * 0.56, w: W * 0.16,
+        h: 2.5 * u, color: accent, opacity: 0.85, layer: 62, fadeIn: 240, fadeOut: 240,
+      });
+      return;
+    }
+
+    const compact = fitCueText(title.text, W - 230 * u, Math.min(64 * u, H * 0.055), 0.5, 26 * u);
+    const plateH = (title.kicker ? 140 : 102) * u;
+    const plateW = Math.min(W - 70 * u, Math.max(250 * u, title.text.length * compact * 0.54 + (title.kicker ? 92 : 64) * u));
+    let plateX = 42 * u;
+    let plateY = H * 0.63;
+    let align = 4;
+    let textX = plateX + 30 * u;
+    let textY = plateY + (title.kicker ? 88 : 58) * u;
+    if (position === "center") {
+      plateX = (W - plateW) / 2;
+      plateY = H * 0.44 - plateH / 2;
+      align = 5;
+      textX = W / 2;
+      textY = plateY + (title.kicker ? 86 * u : 54 * u);
+    } else if (position === "upper") {
+      plateX = (W - plateW) / 2;
+      plateY = H * 0.16;
+      align = 5;
+      textX = W / 2;
+      textY = plateY + (title.kicker ? 86 * u : 54 * u);
+    }
+    const newsprint = input.styleId === "newsprint";
+    buf.shape({
+      startMs, endMs, x: plateX, y: plateY, w: plateW, h: plateH, color: newsprint ? paper : plate,
+      opacity: newsprint ? 0.96 : 0.88, borderColor: newsprint ? ink : accent, borderOpacity: 0.75,
+      borderWidth: newsprint ? 3 * u : 1.5 * u, layer: 60, fadeIn: 160, fadeOut: 200,
+      move: [plateX - 18 * u, plateY, plateX, plateY, 0, 200],
+    });
+    buf.shape({
+      startMs, endMs, x: plateX, y: plateY, w: 6 * u, h: plateH,
+      color: newsprint ? accent : accent, layer: 61, fadeIn: 160, fadeOut: 200,
+    });
+    if (title.kicker) {
+      buf.text({
+        startMs: startMs + 50, endMs, text: title.kicker, x: textX, y: plateY + 41 * u,
+        alignment: align, size: 17 * u, font: MONO, color: newsprint ? ink : accent,
+        opacity: 0.9, spacing: 2 * u, layer: 62, fadeIn: 180, fadeOut: 180,
+      });
+    }
+    buf.text({
+      startMs: startMs + 70, endMs, text: title.text, x: textX, y: textY, alignment: align,
+      size: compact, font: newsprint || input.styleId === "minimal" ? SANS : SERIF,
+      color: newsprint ? ink : paper, italic: input.styleId === "documentary", layer: 62,
+      fadeIn: 180, fadeOut: 180,
+    });
+    // Keep index referenced for deterministic ordering/inspection.
+    if (index < 0) return;
+  });
+}
+
+function renderGraphicCues(buf: AssBuilder, input: AssOverlayInput): void {
+  const { width: W, height: H, palette, styleId } = input;
+  const u = Math.min(W, H) / 1080;
+  const ink = palette.background;
+  const paper = palette.foreground;
+  const accent = palette.accent;
+  const darkBg = parseHex(palette.background).r < 150;
+  const card = darkBg ? shadeHex(ink, 0.14) : mixHex(ink, "#ffffff", 0.06);
+  const cardText = darkBg ? paper : paper;
+  const graphics = input.graphics ?? [];
+
+  graphics.forEach((graphic) => {
+    const { startMs, endMs } = graphic;
+    if (endMs <= startMs) return;
+
+    if (graphic.kind === "lower-third") {
+      const x = 46 * u;
+      const w = W - 92 * u;
+      const h = 128 * u;
+      const y = H * 0.635;
+      buf.shape({
+        startMs, endMs, x, y, w, h, color: card, opacity: 0.92,
+        borderColor: ink, borderOpacity: 0.24, borderWidth: 1.5 * u, layer: 64,
+        fadeIn: 150, fadeOut: 180, move: [x - 34 * u, y, x, y, 0, 220],
+      });
+      buf.shape({ startMs, endMs, x, y, w: 9 * u, h, color: accent, layer: 65, fadeIn: 150, fadeOut: 180 });
+      buf.text({
+        startMs: startMs + 60, endMs, text: "BRIEF", x: x + 34 * u, y: y + 32 * u, alignment: 4,
+        size: 15 * u, font: MONO, color: accent, spacing: 2.2 * u, layer: 66, fadeIn: 160, fadeOut: 160,
+      });
+      const size = fitCueText(graphic.text, w - 80 * u, 42 * u, 0.56, 25 * u);
+      buf.text({
+        startMs: startMs + 60, endMs, text: graphic.text, x: x + 34 * u, y: y + 70 * u,
+        alignment: 4, size, font: SANS, color: cardText, bold: true, layer: 66, fadeIn: 160, fadeOut: 160,
+      });
+      if (graphic.subtitle) {
+        buf.text({
+          startMs: startMs + 90, endMs, text: graphic.subtitle, x: x + 34 * u, y: y + 104 * u,
+          alignment: 4, size: 21 * u, font: SANS, color: cardText, opacity: 0.72, layer: 66,
+          fadeIn: 180, fadeOut: 160,
+        });
+      }
+      return;
+    }
+
+    if (graphic.kind === "chapter") {
+      const y = H * 0.19;
+      const size = fitCueText(graphic.text, W - 120 * u, 88 * u, 0.5, 34 * u);
+      buf.shape({
+        startMs, endMs, x: 0, y, w: W, h: 190 * u, color: ink, opacity: 0.76, layer: 64,
+        fadeIn: 240, fadeOut: 260,
+      });
+      buf.shape({
+        startMs: startMs + 80, endMs, x: 0, y, w: W * 0.42, h: 5 * u, color: accent,
+        layer: 65, fadeIn: 240, fadeOut: 260,
+      });
+      buf.text({
+        startMs: startMs + 80, endMs, text: graphic.subtitle ?? "CHAPTER", x: W / 2, y: y + 55 * u,
+        size: 19 * u, font: MONO, color: accent, spacing: 3 * u, layer: 66, fadeIn: 240, fadeOut: 240,
+      });
+      buf.text({
+        startMs: startMs + 80, endMs, text: graphic.text, x: W / 2, y: y + 120 * u,
+        size, font: styleId === "newsprint" || styleId === "retro" ? SANS : SERIF,
+        color: paper, layer: 66, fadeIn: 280, fadeOut: 260,
+        move: [W / 2, y + 120 * u + 14 * u, W / 2, y + 120 * u, 0, 520],
+      });
+      return;
+    }
+
+    if (graphic.kind === "stat-card") {
+      const x = 56 * u;
+      const y = H * 0.22;
+      const w = W - 112 * u;
+      const h = 268 * u;
+      const value = graphic.value ?? (graphic.text.match(/[\d$%.,+]+/)?.[0] ?? graphic.text);
+      buf.shape({
+        startMs, endMs, x, y, w, h, color: card, opacity: 0.93, borderColor: accent,
+        borderOpacity: 0.72, borderWidth: 2.5 * u, layer: 64, fadeIn: 180, fadeOut: 200,
+        scaleIn: { from: 95, durationMs: 240 },
+      });
+      buf.shape({ startMs, endMs, x, y, w, h: 8 * u, color: accent, layer: 65, fadeIn: 180, fadeOut: 200 });
+      const valueSize = fitCueText(value, w - 84 * u, 116 * u, 0.55, 48 * u);
+      buf.text({
+        startMs: startMs + 80, endMs, text: value, x: x + 42 * u, y: y + 92 * u, alignment: 4,
+        size: valueSize, font: input.styleId === "newsprint" || input.styleId === "retro" ? SANS : SERIF,
+        color: accent, layer: 66, fadeIn: 200, fadeOut: 180,
+      });
+      const label = graphic.value ? graphic.text : graphic.subtitle ?? "KEY NUMBER";
+      const labelSize = fitCueText(label, w - 84 * u, 36 * u, 0.58, 22 * u);
+      buf.text({
+        startMs: startMs + 140, endMs, text: label, x: x + 42 * u, y: y + 184 * u, alignment: 4,
+        size: labelSize, font: SANS, color: cardText, layer: 66, fadeIn: 220, fadeOut: 180,
+      });
+      if (graphic.value && graphic.subtitle) {
+        buf.text({
+          startMs: startMs + 160, endMs, text: graphic.subtitle, x: x + 42 * u, y: y + 228 * u,
+          alignment: 4, size: 21 * u, font: MONO, color: cardText, opacity: 0.68, layer: 66,
+          fadeIn: 240, fadeOut: 180,
+        });
+      }
+      return;
+    }
+
+    if (graphic.kind === "checklist") {
+      const rows = (graphic.items && graphic.items.length > 0
+        ? graphic.items
+        : graphic.text.split(/[,;·]/).map((entry) => entry.trim()).filter(Boolean)
+      ).slice(0, 5);
+      const x = 56 * u;
+      const w = W - 112 * u;
+      const rowH = 52 * u;
+      const h = 106 * u + Math.max(1, rows.length) * rowH;
+      const y = Math.max(H * 0.18, H * 0.48 - h / 2);
+      buf.shape({
+        startMs, endMs, x, y, w, h, color: card, opacity: 0.94, borderColor: ink,
+        borderOpacity: 0.2, borderWidth: 1.5 * u, layer: 64, fadeIn: 160, fadeOut: 180,
+        move: [x, y + 18 * u, x, y, 0, 220],
+      });
+      buf.shape({ startMs, endMs, x, y, w, h: 6 * u, color: accent, layer: 65, fadeIn: 160, fadeOut: 180 });
+      buf.text({
+        startMs: startMs + 40, endMs, text: graphic.subtitle ?? "CHECKLIST", x: x + 26 * u, y: y + 44 * u,
+        alignment: 4, size: 16 * u, font: MONO, color: accent, bold: true, spacing: 2 * u, layer: 66,
+        fadeIn: 180, fadeOut: 180,
+      });
+      buf.text({
+        startMs: startMs + 40, endMs, text: graphic.text, x: x + 26 * u, y: y + 82 * u, alignment: 4,
+        size: fitCueText(graphic.text, w - 52 * u, 35 * u, 0.58, 22 * u), font: SANS, color: cardText,
+        bold: true, layer: 66, fadeIn: 180, fadeOut: 180,
+      });
+      rows.forEach((row, index) => {
+        const rowStart = Math.min(endMs - 120, startMs + 120 + index * 100);
+        const ry = y + 124 * u + index * rowH;
+        buf.shape({
+          startMs: rowStart, endMs, x: x + 26 * u, y: ry - 13 * u, w: 26 * u, h: 26 * u,
+          color: accent, layer: 66, fadeIn: 100, fadeOut: 160,
+        });
+        buf.shape({
+          startMs: rowStart + 30, endMs, x: x + 32 * u, y: ry - 7 * u, w: 14 * u, h: 14 * u,
+          color: ink, layer: 67, fadeIn: 100, fadeOut: 160,
+        });
+        buf.text({
+          startMs: rowStart + 30, endMs, text: row, x: x + 68 * u, y: ry, alignment: 4,
+          size: fitCueText(row, w - 100 * u, 29 * u, 0.56, 20 * u), font: SANS, color: cardText,
+          layer: 67, fadeIn: 120, fadeOut: 160,
+        });
+      });
+      return;
+    }
+
+    // callout (also fallback for unknown kinds)
+    const x = 54 * u;
+    const w = W - 108 * u;
+    const h = graphic.subtitle ? 154 * u : 118 * u;
+    const y = H * 0.42;
+    buf.shape({
+      startMs, endMs, x, y, w, h, color: card, opacity: 0.94, borderColor: accent,
+      borderOpacity: 0.8, borderWidth: 2 * u, layer: 64, fadeIn: 140, fadeOut: 180,
+      scaleIn: { from: 94, durationMs: 180 },
+    });
+    buf.shape({
+      startMs, endMs, x, y, w: 58 * u, h, color: accent, layer: 65, fadeIn: 140, fadeOut: 180,
+    });
+    buf.text({
+      startMs, endMs, text: "!", x: x + 29 * u, y: y + h / 2, size: 40 * u, font: SANS,
+      color: ink, bold: true, layer: 66, fadeIn: 140, fadeOut: 180,
+    });
+    const textSize = fitCueText(graphic.text, w - 116 * u, 38 * u, 0.57, 23 * u);
+    buf.text({
+      startMs: startMs + 50, endMs, text: graphic.text, x: x + 82 * u,
+      y: y + (graphic.subtitle ? 58 * u : h / 2), alignment: 4, size: textSize,
+      font: SANS, color: cardText, bold: true, layer: 66, fadeIn: 160, fadeOut: 160,
+    });
+    if (graphic.subtitle) {
+      buf.text({
+        startMs: startMs + 70, endMs, text: graphic.subtitle, x: x + 82 * u, y: y + 102 * u,
+        alignment: 4, size: fitCueText(graphic.subtitle, w - 116 * u, 23 * u, 0.56, 18 * u),
+        font: SANS, color: cardText, opacity: 0.72, layer: 66, fadeIn: 180, fadeOut: 160,
+      });
+    }
+  });
 }
 
 /** Build the complete ASS overlay document for a render. */
@@ -2205,6 +3123,9 @@ export function buildAssOverlay(input: AssOverlayInput): string {
     if (!ctx) continue;
     renderStyle(ctx);
   }
+
+  renderTitleCues(builder, input);
+  renderGraphicCues(builder, input);
 
   return builder.build();
 }

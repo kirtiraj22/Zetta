@@ -17,6 +17,13 @@ export const PALETTE_PRESETS: readonly PalettePreset[] = [
   { id: "dusk", name: "Dusk", background: "#1b0d08", foreground: "#ffe9d2", accent: "#ffb074" },
   { id: "bone", name: "Bone", background: "#efe9dc", foreground: "#11100e", accent: "#e63b14" },
   { id: "lime", name: "Lime", background: "#11130d", foreground: "#f5f2e2", accent: "#c8ff3d" },
+  { id: "archival", name: "Archival", background: "#0d0c0a", foreground: "#f4ead8", accent: "#d3a85b" },
+  { id: "newsprint", name: "Newsprint", background: "#f1ece0", foreground: "#16130f", accent: "#b42318" },
+  { id: "pencil", name: "Pencil", background: "#f5efdc", foreground: "#2a2620", accent: "#2f7f8f" },
+  { id: "teal", name: "Teal Film", background: "#071013", foreground: "#eef5f1", accent: "#e6a15c" },
+  { id: "vhs", name: "VHS", background: "#160b24", foreground: "#ffe8fb", accent: "#ff2e88" },
+  { id: "sky", name: "Blueprint", background: "#f3f6fa", foreground: "#0e1b2a", accent: "#2563eb" },
+  { id: "sage", name: "Sage Paper", background: "#f7f6f1", foreground: "#121212", accent: "#3f6b5e" },
 ] as const;
 
 export function findPresetByColors(colors: {

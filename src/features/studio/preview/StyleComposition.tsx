@@ -732,6 +732,351 @@ function GridlockComposition({
   );
 }
 
+function AltStyleComposition({
+  styleId,
+  word,
+  lead,
+  caption,
+  palette,
+  typography,
+  variant,
+  index = 0,
+  total = 1,
+  animateWord,
+  className,
+}: StyleCompositionProps & { caption: string }) {
+  const reduced = useReducedMotion();
+  const animate = Boolean(animateWord) && !reduced;
+  const { display, style } = useDisplaySize(word, typography, 78);
+  const bg = palette.background;
+  const fg = palette.foreground;
+  const accent = palette.accent;
+  const light = isLightHex(bg);
+  const serial = `${String(index + 1).padStart(2, "0")} / ${String(Math.max(total, 1)).padStart(2, "0")}`;
+  const motionProps = animate
+    ? {
+        initial: { opacity: 0, y: "5%" },
+        animate: { opacity: 1, y: "0%" },
+        exit: { opacity: 0, y: "-4%" },
+        transition: { duration: 0.36, ease: EASE_OUT },
+      }
+    : {};
+
+  return (
+    <div
+      className={cn(
+        "relative h-full w-full select-none overflow-hidden",
+        variant === "scene" ? "grain" : "pointer-events-none absolute inset-0",
+        className,
+      )}
+      style={{ containerType: "size", backgroundColor: variant === "scene" ? bg : undefined }}
+      aria-hidden="true"
+    >
+      {variant === "overlay" ? <BackdropTint palette={palette} variant="overlay" strength={0.58} /> : null}
+
+      {styleId === "documentary" ? (
+        <>
+          {variant === "scene" ? (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `radial-gradient(110% 82% at 48% 42%, ${mixHex(bg, accent, 0.16)} 0%, ${bg} 62%, ${shadeHex(bg, -0.4)} 100%)`,
+                }}
+              />
+              <div className="absolute inset-x-0 top-0 h-[9%] bg-black" />
+              <div className="absolute inset-x-0 bottom-0 h-[9%] bg-black" />
+              <div className="absolute inset-[7%] border border-white/12" />
+            </>
+          ) : null}
+          <div className="absolute inset-x-[7%] bottom-[15%] z-20">
+            <div className="mb-[1.1cqw] flex items-center gap-[1.2cqw]">
+              <span className="h-px w-[6cqw]" style={{ backgroundColor: accent }} />
+              <span className="font-mono text-[1.55cqw] uppercase tracking-[0.24em]" style={{ color: accent }}>
+                Documentary · {serial}
+              </span>
+            </div>
+            <p className="font-mono text-[1.8cqw] uppercase tracking-[0.2em] opacity-70" style={{ color: fg }}>
+              {lead}
+            </p>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[0.8cqw] max-w-[90%] break-words"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 11cqw)`, lineHeight: 1.02 }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <p className="mt-[1.2cqw] max-w-[78%] border-l-[0.35cqw] pl-[1.2cqw] text-[2.15cqw] leading-snug opacity-78" style={{ borderColor: accent, color: fg }}>
+              {caption}
+            </p>
+          </div>
+        </>
+      ) : styleId === "newsprint" ? (
+        <>
+          {variant === "scene" ? (
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: bg,
+                backgroundImage: `repeating-linear-gradient(0deg, transparent 0, transparent 3.1cqw, ${hexToRgba(fg, 0.07)} 3.1cqw, ${hexToRgba(fg, 0.07)} 3.2cqw)`,
+              }}
+            />
+          ) : null}
+          <div className="absolute inset-x-[6%] top-[6%] z-20 border-y-[0.35cqw] py-[1.1cqw]" style={{ borderColor: fg }}>
+            <div className="flex items-center justify-between font-mono text-[1.55cqw] uppercase tracking-[0.22em]" style={{ color: fg }}>
+              <span>The Daily Cut</span>
+              <span style={{ color: accent }}>Edition {serial}</span>
+            </div>
+          </div>
+          <div className="absolute inset-x-[6%] top-[25%] z-20 text-center">
+            <span className="inline-block px-[1.5cqw] py-[0.5cqw] font-mono text-[1.5cqw] font-semibold uppercase tracking-[0.2em] text-white" style={{ backgroundColor: accent }}>
+              {lead}
+            </span>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[1.6cqw] break-words uppercase"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 13cqw)`, lineHeight: 0.9, letterSpacing: "-0.02em" }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <div className="mx-auto my-[1.6cqw] flex w-[36%] items-center gap-[0.8cqw]">
+              <span className="h-[0.25cqw] flex-1" style={{ backgroundColor: hexToRgba(fg, 0.45) }} />
+              <span className="size-[0.9cqw] rotate-45" style={{ backgroundColor: accent }} />
+              <span className="h-[0.25cqw] flex-1" style={{ backgroundColor: hexToRgba(fg, 0.45) }} />
+            </div>
+            <p className="mx-auto max-w-[80%] text-[1.95cqw] leading-snug" style={{ color: hexToRgba(fg, 0.78) }}>
+              {caption}
+            </p>
+          </div>
+          <div className="absolute inset-x-[6%] bottom-[6%] z-20 flex items-center justify-between border-t pt-[0.9cqw] font-mono text-[1.3cqw] uppercase tracking-[0.16em]" style={{ borderColor: hexToRgba(fg, 0.35), color: hexToRgba(fg, 0.62) }}>
+            <span>Local report</span>
+            <span>{serial}</span>
+          </div>
+        </>
+      ) : styleId === "sketchbook" ? (
+        <>
+          {variant === "scene" ? (
+            <div
+              className="absolute inset-0"
+              style={{
+                backgroundColor: bg,
+                backgroundImage: `radial-gradient(${hexToRgba(fg, 0.18)} 0.12cqw, transparent 0.13cqw)`,
+                backgroundSize: "2.2cqw 2.2cqw",
+              }}
+            />
+          ) : null}
+          <div className="absolute inset-[7%] z-10 rotate-[-1.2deg] rounded-[2.4cqw] border-[0.28cqw] border-dashed" style={{ borderColor: hexToRgba(fg, 0.45) }} />
+          <div className="absolute inset-x-[11%] top-[20%] z-20 rotate-[-1.2deg]">
+            <span className="font-mono text-[1.65cqw] uppercase tracking-[0.18em]" style={{ color: hexToRgba(fg, 0.65) }}>
+              Sketch note · {lead}
+            </span>
+            <div className="relative mt-[1.2cqw] inline-block">
+              <span
+                className="absolute bottom-[8%] left-[-1.5%] h-[30%] w-[104%] -rotate-1 rounded-[0.6cqw] opacity-55"
+                style={{ backgroundColor: accent }}
+              />
+              <AnimatePresence mode="wait" initial={animate}>
+                <motion.p
+                  key={display}
+                  {...motionProps}
+                  className="relative break-words"
+                  style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 12cqw)`, lineHeight: 0.96 }}
+                >
+                  {display}
+                </motion.p>
+              </AnimatePresence>
+            </div>
+            <p className="mt-[2cqw] max-w-[82%] text-[2.15cqw] leading-relaxed" style={{ color: hexToRgba(fg, 0.82), fontFamily: "var(--font-instrument-serif), Georgia, serif", fontStyle: "italic" }}>
+              {caption}
+            </p>
+            <div className="mt-[1.8cqw] flex items-center gap-[0.8cqw]" style={{ color: accent }}>
+              <span className="h-[0.35cqw] w-[8cqw] rounded-full bg-current" />
+              <span className="h-[0.35cqw] w-[3.5cqw] rounded-full bg-current opacity-50" />
+            </div>
+          </div>
+        </>
+      ) : styleId === "cinematic" ? (
+        <>
+          {variant === "scene" ? (
+            <>
+              <div
+                className="absolute inset-0"
+                style={{
+                  background: `radial-gradient(85% 68% at 50% 45%, ${mixHex(bg, accent, 0.22)} 0%, ${bg} 58%, #020303 100%)`,
+                }}
+              />
+              <div className="absolute inset-x-0 top-0 h-[14%] bg-black" />
+              <div className="absolute inset-x-0 bottom-0 h-[14%] bg-black" />
+              <div className="absolute inset-0" style={{ boxShadow: `inset 0 0 12cqw ${hexToRgba("#000000", 0.6)}` }} />
+            </>
+          ) : null}
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-[9%] text-center">
+            <span className="font-mono text-[1.45cqw] uppercase tracking-[0.42em] opacity-60" style={{ color: accent }}>
+              {lead}
+            </span>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[1.4cqw] break-words"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 12cqw)`, lineHeight: 0.94, letterSpacing: typography.fontId === "serif" ? "-0.02em" : "0.04em" }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <span className="my-[1.5cqw] h-[0.22cqw] w-[5.5cqw]" style={{ backgroundColor: accent }} />
+            <p className="max-w-[78%] text-[1.95cqw] leading-relaxed opacity-76" style={{ color: fg }}>
+              {caption}
+            </p>
+            <span className="mt-[1.6cqw] font-mono text-[1.25cqw] uppercase tracking-[0.3em] opacity-45" style={{ color: fg }}>
+              Take {serial}
+            </span>
+          </div>
+        </>
+      ) : styleId === "retro" ? (
+        <>
+          {variant === "scene" ? (
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `linear-gradient(160deg, ${mixHex(bg, accent, 0.24)} 0%, ${bg} 46%, ${shadeHex(bg, 0.36)} 100%)`,
+              }}
+            />
+          ) : null}
+          <div
+            className="pointer-events-none absolute inset-0 z-20 opacity-35"
+            style={{
+              backgroundImage: `repeating-linear-gradient(0deg, ${hexToRgba("#000000", 0.55)} 0, ${hexToRgba("#000000", 0.55)} 0.18cqw, transparent 0.18cqw, transparent 0.72cqw)`,
+            }}
+          />
+          <div className="absolute inset-x-[6%] top-[6%] z-30 flex items-center justify-between font-mono text-[1.6cqw] font-semibold uppercase tracking-[0.18em]" style={{ color: fg }}>
+            <span className="flex items-center gap-[0.8cqw]">
+              <span className="inline-block size-[0.9cqw] rounded-full" style={{ backgroundColor: accent }} />
+              PLAY
+            </span>
+            <span style={{ color: accent }}>SP · REC</span>
+          </div>
+          <div className="absolute inset-x-[6%] top-[26%] z-30">
+            <p className="font-mono text-[1.9cqw] uppercase tracking-[0.2em]" style={{ color: accent }}>
+              {lead}
+            </p>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[0.8cqw] break-words uppercase"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 13cqw)`, lineHeight: 0.9, textShadow: `0.45cqw 0.35cqw 0 ${hexToRgba(accent, 0.85)}, -0.35cqw -0.25cqw 0 ${hexToRgba("#35e7ff", 0.5)}` }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <div className="mt-[1.8cqw] inline-block border-[0.25cqw] px-[1.2cqw] py-[0.7cqw]" style={{ borderColor: accent, backgroundColor: hexToRgba(bg, 0.7) }}>
+              <p className="text-[1.9cqw] leading-snug" style={{ color: fg }}>
+                {caption}
+              </p>
+            </div>
+          </div>
+          <div className="absolute inset-x-[6%] bottom-[6%] z-30 flex items-center justify-between font-mono text-[1.35cqw] uppercase tracking-[0.16em] opacity-75" style={{ color: fg }}>
+            <span>Zetta VHS · SP</span>
+            <span>00:00:{serial.slice(0, 2)}</span>
+          </div>
+        </>
+      ) : styleId === "explainer" ? (
+        <>
+          {variant === "scene" ? (
+            <div className="absolute inset-0" style={{ background: `linear-gradient(170deg, ${mixHex(bg, accent, 0.1)} 0%, ${bg} 58%, ${shadeHex(bg, -0.08)} 100%)` }} />
+          ) : null}
+          <div className="absolute inset-x-[7%] top-[8%] z-20 flex items-center justify-between">
+            <span className="inline-flex items-center gap-[0.8cqw] rounded-full px-[1.5cqw] py-[0.7cqw] font-mono text-[1.45cqw] font-semibold uppercase tracking-[0.16em] text-white" style={{ backgroundColor: accent }}>
+              Step {String(index + 1).padStart(2, "0")}
+            </span>
+            <div className="flex gap-[0.5cqw]">
+              {Array.from({ length: Math.min(Math.max(total, 1), 6) }).map((_, dot) => (
+                <span
+                  key={dot}
+                  className="h-[0.55cqw] rounded-full"
+                  style={{ width: dot === index ? "3.2cqw" : "0.55cqw", backgroundColor: dot === index ? accent : hexToRgba(fg, 0.24) }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="absolute inset-x-[7%] top-[27%] z-20">
+            <span className="inline-flex size-[4.6cqw] items-center justify-center rounded-[1.4cqw] text-[2.2cqw] font-bold" style={{ backgroundColor: hexToRgba(accent, 0.18), color: accent }}>
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[1.3cqw] break-words"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 11.5cqw)`, lineHeight: 0.94 }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <p className="mt-[1.4cqw] max-w-[86%] text-[2.15cqw] leading-relaxed" style={{ color: hexToRgba(fg, 0.78) }}>
+              {caption}
+            </p>
+          </div>
+          <div className="absolute inset-x-[7%] bottom-[8%] z-20">
+            <div className="h-[0.55cqw] overflow-hidden rounded-full" style={{ backgroundColor: hexToRgba(fg, 0.12) }}>
+              <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(12, ((index + 1) / Math.max(total, 1)) * 100))}%`, backgroundColor: accent }} />
+            </div>
+            <div className="mt-[0.8cqw] flex items-center justify-between font-mono text-[1.25cqw] uppercase tracking-[0.16em]" style={{ color: hexToRgba(fg, 0.6) }}>
+              <span>{lead}</span>
+              <span>{serial}</span>
+            </div>
+          </div>
+        </>
+      ) : (
+        <>
+          {variant === "scene" ? (
+            <>
+              <div className="absolute inset-0" style={{ backgroundColor: bg }} />
+              <div className="absolute left-[8%] top-0 h-full w-px" style={{ backgroundColor: hexToRgba(fg, 0.12) }} />
+              <div className="absolute right-[8%] top-0 h-full w-px" style={{ backgroundColor: hexToRgba(fg, 0.12) }} />
+            </>
+          ) : null}
+          <div className="absolute inset-x-[11%] top-[14%] z-20">
+            <div className="flex items-center gap-[1cqw]">
+              <span className="size-[0.8cqw] rounded-full" style={{ backgroundColor: accent }} />
+              <span className="font-mono text-[1.5cqw] uppercase tracking-[0.26em]" style={{ color: hexToRgba(fg, 0.65) }}>
+                {lead}
+              </span>
+            </div>
+            <AnimatePresence mode="wait" initial={animate}>
+              <motion.p
+                key={display}
+                {...motionProps}
+                className="mt-[2.2cqw] break-words"
+                style={{ ...style, color: fg, fontSize: `min(${style.fontSize}, 13cqw)`, lineHeight: 0.88, letterSpacing: "-0.035em" }}
+              >
+                {display}
+              </motion.p>
+            </AnimatePresence>
+            <div className="mt-[2.2cqw] flex items-start gap-[1.4cqw]">
+              <span className="mt-[0.65cqw] h-[0.25cqw] w-[5.5cqw] shrink-0" style={{ backgroundColor: accent }} />
+              <p className="max-w-[70%] text-[2.05cqw] leading-relaxed" style={{ color: hexToRgba(fg, 0.72) }}>
+                {caption}
+              </p>
+            </div>
+          </div>
+          <div className="absolute bottom-[8%] left-[11%] right-[11%] z-20 flex items-center justify-between font-mono text-[1.3cqw] uppercase tracking-[0.18em]" style={{ color: hexToRgba(fg, 0.5) }}>
+            <span>{serial}</span>
+            <span>{light ? "Quiet paper" : "Quiet night"}</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export function StyleComposition(props: StyleCompositionProps) {
   const caption = props.caption ?? `${props.lead} ${props.word}`.trim();
   switch (props.styleId) {
@@ -743,6 +1088,14 @@ export function StyleComposition(props: StyleCompositionProps) {
       return <AfterglowComposition {...props} caption={caption} />;
     case "gridlock":
       return <GridlockComposition {...props} caption={caption} />;
+    case "documentary":
+    case "newsprint":
+    case "sketchbook":
+    case "cinematic":
+    case "retro":
+    case "explainer":
+    case "minimal":
+      return <AltStyleComposition {...props} caption={caption} />;
     case "billboard":
     default:
       return <BillboardComposition {...props} />;

@@ -235,12 +235,44 @@ export interface StyleRecipeManifest {
   pacingNote: string;
   /** Draft defaults applied when a style is selected. */
   defaults: Pick<StudioProject, "typography" | "palette" | "output">;
-  /** Descriptive recipe treatment for future renderers and style hand-off. */
+  /** Descriptive recipe treatment that the renderer and style discovery share. */
   treatment?: {
-    wordPlacement: "behind-speaker-center" | "full-frame-quote";
+    wordPlacement:
+      | "behind-speaker-center"
+      | "full-frame-quote"
+      | "lower-third"
+      | "editorial-panel"
+      | "graphic-callout"
+      | "letterbox-center"
+      | "corner-index"
+      | "centered-minimal";
     captionPlacement: "lower-edge";
-    captionStyle: "lead-line" | "word-pop" | "layer-cards" | "calm-serif" | "grid-cell";
-    motion: "slow-camera-push" | "marquee-drift" | "card-stack" | "slow-drift" | "hard-snap";
+    captionStyle:
+      | "lead-line"
+      | "word-pop"
+      | "layer-cards"
+      | "calm-serif"
+      | "grid-cell"
+      | "documentary-serif"
+      | "news-ticker"
+      | "sketch-note"
+      | "cinema-subtitle"
+      | "vhs-tag"
+      | "explainer-step"
+      | "minimal-line";
+    motion:
+      | "slow-camera-push"
+      | "marquee-drift"
+      | "card-stack"
+      | "slow-drift"
+      | "hard-snap"
+      | "crossfade-push"
+      | "hard-cut"
+      | "hand-drawn-drift"
+      | "anamorphic-push"
+      | "scan-drift"
+      | "diagram-build"
+      | "quiet-fade";
   };
 }
 

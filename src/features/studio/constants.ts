@@ -161,4 +161,7 @@ export const DEFAULT_PROJECT: StudioProject = {
   phraseEdits: {},
   phraseMode: "auto",
   lastRender: null,
+  media: [],
+  timeline: null,
+  recipeParams: { intensity: 1 },
 };
