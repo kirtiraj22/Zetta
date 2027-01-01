@@ -8,8 +8,21 @@
  */
 
 import type { Transcript } from "@/features/rendering/contracts";
+import type { MediaAsset, RecipeParams, TimelinePlan } from "@/features/editing/contracts";
 
-export type StyleId = "billboard" | "eclipse" | "layercut" | "afterglow" | "gridlock";
+export type StyleId =
+  | "billboard"
+  | "eclipse"
+  | "layercut"
+  | "afterglow"
+  | "gridlock"
+  | "documentary"
+  | "newsprint"
+  | "sketchbook"
+  | "cinematic"
+  | "retro"
+  | "explainer"
+  | "minimal";
 export type UpcomingStyleId = never;
 
 export type FontId = "anton" | "archivo" | "serif";
@@ -29,6 +42,13 @@ export type PalettePresetId =
   | "dusk"
   | "bone"
   | "lime"
+  | "archival"
+  | "newsprint"
+  | "pencil"
+  | "teal"
+  | "vhs"
+  | "sky"
+  | "sage"
   | "custom";
 
 export interface TypographySettings {
@@ -89,6 +109,8 @@ export interface RenderRecord {
 
 export interface StudioProject {
   version: 1;
+  /** Stable server project id when this draft came from the shared host store. */
+  id?: string;
   name: string;
   styleId: StyleId;
   typography: TypographySettings;
@@ -111,6 +133,14 @@ export interface StudioProject {
   phraseMode: PhraseMode;
   /** Most recent completed local render, if any. */
   lastRender: RenderRecord | null;
+  /** Multi-source media library. Optional so v1 single-clip drafts stay valid. */
+  media?: MediaAsset[];
+  /** Ordered multi-source timeline. Absent keeps the original single-clip flow. */
+  timeline?: TimelinePlan | null;
+  /** Optional per-project recipe controls, e.g. camera/sound intensity. */
+  recipeParams?: RecipeParams;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface VideoMeta {

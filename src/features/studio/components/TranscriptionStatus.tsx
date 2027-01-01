@@ -21,7 +21,7 @@ interface TranscriptionStatusProps {
 }
 
 const ACTION_BUTTON =
-  "inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] bg-ink px-2.5 text-[11.5px] font-medium text-paper transition-colors hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[9px] bg-ink px-2.5 py-1.5 text-center text-[11.5px] font-medium leading-[1.15] text-paper transition-colors hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-50";
 const QUIET_BUTTON =
   "inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border border-line-strong bg-white/75 px-2.5 text-[11.5px] font-medium text-ink-soft transition-colors hover:border-ink/30 hover:text-ink disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -266,7 +266,7 @@ export function TranscriptionStatus({
                 )}
                 {setup.active
                   ? "Installing local speech tools…"
-                  : `Download local speech tools · ${formatBytes(downloadBytes)}`}
+                  : `Download speech tools · ${formatBytes(downloadBytes)}`}
               </button>
               {!compact ? (
                 <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted">

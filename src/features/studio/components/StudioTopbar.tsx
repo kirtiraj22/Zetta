@@ -1,26 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Check, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, Clapperboard, LoaderCircle, Sparkles, TriangleAlert } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
-import { Button } from "@/components/ui/Button";
+import { getStyleManifest, isStyleId } from "@/features/styles/catalog";
 import type { SaveStatus } from "../store";
+import type { StyleId } from "../types";
 
 interface StudioTopbarProps {
   projectName: string;
   hydrated: boolean;
   saveStatus: SaveStatus;
+  styleId: StyleId;
   onNameChange: (name: string) => void;
-  onExportClick: () => void;
+  onGenerate: () => void;
+  canGenerate: boolean;
+  rendering: boolean;
 }
 
 export function StudioTopbar({
   projectName,
   hydrated,
   saveStatus,
+  styleId,
   onNameChange,
-  onExportClick,
+  onGenerate,
+  canGenerate,
+  rendering,
 }: StudioTopbarProps) {
+  const styleName = isStyleId(styleId) ? getStyleManifest(styleId).name : "Style";
   const status = !hydrated
     ? { icon: LoaderCircle, text: "Loading draft…", className: "text-muted", spin: true }
     : saveStatus === "unavailable"
@@ -60,15 +68,48 @@ export function StudioTopbar({
             {status.text}
           </span>
           <Link
+            href="/renders"
+            className="hidden items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-medium text-muted transition-colors hover:text-ink md:inline-flex"
+          >
+            <Clapperboard className="size-3.5" />
+            Renders
+          </Link>
+          <Link
             href="/"
             className="hidden rounded-lg px-2 py-1 text-[12.5px] font-medium text-muted transition-colors hover:text-ink xl:inline-flex"
           >
-            Back to site
+            Site
           </Link>
-          <Button size="sm" variant="primary" onClick={onExportClick}>
-            Export
-            <ArrowUpRight className="size-3.5" />
-          </Button>
+          <button
+            type="button"
+            onClick={onGenerate}
+            disabled={!canGenerate || rendering}
+            title={
+              rendering
+                ? "Rendering on this machine…"
+                : canGenerate
+                  ? `Generate a real ${styleName} MP4`
+                  : "Import a clip first"
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-ink px-3.5 text-[12.5px] font-semibold text-paper shadow-[0_1px_0_rgba(255,255,255,0.12)_inset,0_8px_18px_-10px_rgba(12,12,13,0.7)] transition-[background-color,transform] hover:bg-ink-soft active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {rendering ? (
+              <>
+                <LoaderCircle className="size-3.5 animate-spin" />
+                Rendering…
+              </>
+            ) : canGenerate ? (
+              <>
+                <Sparkles className="size-3.5" />
+                Generate {styleName}
+              </>
+            ) : (
+              <>
+                <Sparkles className="size-3.5" />
+                Generate
+              </>
+            )}
+          </button>
         </div>
       </div>
     </header>

@@ -1,9 +1,8 @@
 "use client";
 
-import { Download, TriangleAlert } from "lucide-react";
+import { LoaderCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   ASPECT_OPTIONS,
@@ -17,6 +16,9 @@ import type { AspectRatioId, FrameRate, OutputSettings, ResolutionId } from "../
 interface OutputControlsProps {
   output: OutputSettings;
   onUpdate: (patch: Partial<OutputSettings>) => void;
+  onGenerate: () => void;
+  canGenerate: boolean;
+  rendering: boolean;
 }
 
 const ASPECT_GLYPHS: Record<AspectRatioId, { width: number; height: number }> = {
@@ -36,7 +38,7 @@ const FPS_SEGMENTS = FRAME_RATE_OPTIONS.map((fps) => ({
   label: `${fps} fps`,
 }));
 
-export function OutputControls({ output, onUpdate }: OutputControlsProps) {
+export function OutputControls({ output, onUpdate, onGenerate, canGenerate, rendering }: OutputControlsProps) {
   const aspect = getAspectOption(output.aspect);
   const dimensions = getOutputDimensions(output.aspect, output.resolution);
 
@@ -103,7 +105,7 @@ export function OutputControls({ output, onUpdate }: OutputControlsProps) {
       <div className="rounded-[16px] bg-night p-4 text-paper">
         <div className="flex items-center justify-between">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-paper/55">
-            Planned output
+            Output target
           </p>
           <Badge tone="dark">MP4</Badge>
         </div>
@@ -115,31 +117,45 @@ export function OutputControls({ output, onUpdate }: OutputControlsProps) {
         </p>
       </div>
 
-      <div className="rounded-[16px] border border-warning/25 bg-warning-soft/70 p-3.5">
+      <div className="rounded-[16px] border border-positive/25 bg-positive-soft/45 p-3.5">
         <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-warning">
-            <TriangleAlert className="size-3.5" />
+          <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-white/70 text-positive">
+            <Sparkles className="size-3.5" />
           </span>
           <div className="min-w-0">
             <p className="text-[12.5px] font-semibold leading-snug text-ink">
-              Nothing has been rendered yet
+              Local FFmpeg renderer · ready
             </p>
             <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft/80">
-              The local FFmpeg render engine is not connected yet. This panel saves your planned
-              output target only; Export writes nothing until rendering lands.
+              Generate runs one local FFmpeg pass: cuts, grade, camera motion, burned typography,
+              speech loudness and procedural sound. The finished MP4 is saved under{" "}
+              <code className="font-mono text-[10.5px]">.zetta/renders</code>. Render time scales
+              with clip length, resolution and CPU.
             </p>
           </div>
         </div>
-        <Button
-          variant="primary"
-          size="md"
-          className="mt-3 w-full"
-          disabled
-          title="Rendering engine not connected yet — nothing is rendered"
+        <button
+          type="button"
+          onClick={onGenerate}
+          disabled={!canGenerate || rendering}
+          title={canGenerate ? "Render the finished MP4 locally" : "Import a clip first"}
+          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[11px] bg-ink text-[12.5px] font-semibold text-paper transition-colors hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Download className="size-4" />
-          Export MP4 · not connected
-        </Button>
+          {rendering ? (
+            <>
+              <LoaderCircle className="size-4 animate-spin" />
+              Rendering locally…
+            </>
+          ) : (
+            <>
+              <Sparkles className="size-4" />
+              Generate finished MP4
+            </>
+          )}
+        </button>
+        {!canGenerate ? (
+          <p className="mt-2 text-center text-[10.5px] text-muted">Import a clip first to enable rendering.</p>
+        ) : null}
       </div>
 
       <p className="text-[11.5px] leading-relaxed text-muted">

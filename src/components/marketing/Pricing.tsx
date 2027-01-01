@@ -15,8 +15,10 @@ export function Pricing() {
             <span className="font-serif font-normal italic tracking-[-0.025em]">Fair to own.</span>
           </h2>
           <p className="mx-auto mt-5 max-w-[580px] text-[16.5px] leading-relaxed text-muted">
-            No credits, no usage meters, no render-count anxiety. The Studio foundation is free
-            today; paid licences open with the local render engine.
+            No credits, no usage meters, no render-count anxiety. Everything live today —
+            12 recipes, multi-source editing, the local MCP server, local transcription and local
+            MP4 rendering — is free in this build. Paid licences and checkout are planned, not
+            connected.
           </p>
         </div>
 
@@ -187,8 +189,9 @@ export function Pricing() {
 
         <p className="mx-auto mt-6 max-w-[760px] text-center text-[12px] leading-relaxed text-muted">
           Prices shown are planned launch prices for transparency — nothing is charged in this
-          build and no checkout is connected. Purchases, subscriptions and licence activation
-          will be handled server-side by Dodo Payments when licences open.
+          build, no checkout is connected, and rendering is unlocked for free today. Purchases,
+          subscriptions and licence activation will be handled server-side by Dodo Payments when
+          licences open.
         </p>
       </Container>
     </section>

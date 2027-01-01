@@ -1,11 +1,20 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Captions, Download, Palette, RotateCcw, Type as TypeIcon } from "lucide-react";
+import { Captions, Download, Layers, Palette, RotateCcw, Type as TypeIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { getStyleManifest } from "@/features/styles/catalog";
+import type {
+  TimelineAudioLayer,
+  TimelineCaption,
+  TimelineGraphic,
+  TimelineSegment,
+  TimelineTitle,
+} from "@/features/editing/contracts";
 import { ColorControls } from "./controls/ColorControls";
 import { OutputControls } from "./controls/OutputControls";
 import { PhrasesControls } from "./controls/PhrasesControls";
+import { TimelineControls } from "./controls/TimelineControls";
 import { TypeControls } from "./controls/TypeControls";
 import type { ResolvedPhrases } from "../phrases";
 import type { TranscriptionUiModel } from "../transcription-model";
@@ -19,12 +28,13 @@ import type {
   TypographySettings,
 } from "../types";
 
-export type InspectorTab = "type" | "color" | "phrases" | "export";
+export type InspectorTab = "type" | "color" | "phrases" | "edit" | "export";
 
 const TABS = [
   { id: "type", label: "Type", icon: TypeIcon },
   { id: "color", label: "Colour", icon: Palette },
   { id: "phrases", label: "Phrases", icon: Captions },
+  { id: "edit", label: "Edit", icon: Layers },
   { id: "export", label: "Output", icon: Download },
 ] as const satisfies readonly { id: InspectorTab; label: string; icon: typeof TypeIcon }[];
 
@@ -50,6 +60,26 @@ interface InspectorPanelProps {
   onRefreshTranscription: () => void;
   onSeekPhrase: (timeMs: number) => void;
   onReset: () => void;
+  onGenerate: () => void;
+  canGenerate: boolean;
+  rendering: boolean;
+  hasRuntimeFile: (assetId: string) => boolean;
+  onActivateTimeline: () => void;
+  onAppendSegment: (mediaId: string) => void;
+  onUpdateSegment: (segmentId: string, patch: Partial<Omit<TimelineSegment, "id">>) => void;
+  onMoveSegment: (segmentId: string, direction: -1 | 1) => void;
+  onRemoveSegment: (segmentId: string) => void;
+  onAddAudioLayer: (mediaId: string) => void;
+  onUpdateAudioLayer: (
+    layerId: string,
+    patch: Partial<Omit<TimelineAudioLayer, "id" | "mediaId">>,
+  ) => void;
+  onRemoveAudioLayer: (layerId: string) => void;
+  onSetCaptions: (captions: TimelineCaption[]) => void;
+  onSetTitles: (titles: TimelineTitle[]) => void;
+  onSetGraphics: (graphics: TimelineGraphic[]) => void;
+  onSetSoundBed: (enabled: boolean) => void;
+  onUpdateRecipeParams: (patch: { intensity?: number }) => void;
 }
 
 export function InspectorPanel({
@@ -74,11 +104,30 @@ export function InspectorPanel({
   onRefreshTranscription,
   onSeekPhrase,
   onReset,
+  onGenerate,
+  canGenerate,
+  rendering,
+  hasRuntimeFile,
+  onActivateTimeline,
+  onAppendSegment,
+  onUpdateSegment,
+  onMoveSegment,
+  onRemoveSegment,
+  onAddAudioLayer,
+  onUpdateAudioLayer,
+  onRemoveAudioLayer,
+  onSetCaptions,
+  onSetTitles,
+  onSetGraphics,
+  onSetSoundBed,
+  onUpdateRecipeParams,
 }: InspectorPanelProps) {
+  const styleName = getStyleManifest(project.styleId).name;
   const tabRefs = useRef<Record<InspectorTab, HTMLButtonElement | null>>({
     type: null,
     color: null,
     phrases: null,
+    edit: null,
     export: null,
   });
   const [resetArmed, setResetArmed] = useState(false);
@@ -101,14 +150,18 @@ export function InspectorPanel({
       <div className="border-b border-line p-4 pb-3 sm:p-5 sm:pb-3">
         <div className="mb-3 flex items-center gap-2">
           <span className="font-mono text-[10.5px] font-medium tracking-[0.14em] text-faint">03</span>
-          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Look &amp; output</h2>
+          <h2 className="text-[13px] font-semibold tracking-[-0.01em] text-ink">Fine-tune</h2>
         </div>
+        <p className="-mt-1 mb-3 text-[11.5px] leading-relaxed text-muted">
+          Optional overrides on top of the <span className="font-medium text-ink-soft">{styleName}</span>{" "}
+          recipe. Leave them alone and the style defaults still look finished.
+        </p>
 
         <div
           role="tablist"
           aria-label="Style inspector"
           onKeyDown={handleTabKeyDown}
-          className="grid grid-cols-4 gap-1 rounded-[12px] border border-line bg-paper-deep/70 p-1"
+          className="grid grid-cols-5 gap-0.5 rounded-[12px] border border-line bg-paper-deep/70 p-1"
         >
           {TABS.map((tab) => {
             const Icon = tab.icon;
@@ -127,13 +180,13 @@ export function InspectorPanel({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => onTabChange(tab.id)}
                 className={cn(
-                  "inline-flex h-8 items-center justify-center gap-1 rounded-[9px] px-1 text-[12px] font-medium leading-none transition-[background-color,color,box-shadow]",
+                  "inline-flex h-8 items-center justify-center gap-0.5 rounded-[9px] px-0.5 text-[11px] font-medium leading-none transition-[background-color,color,box-shadow]",
                   selected
                     ? "bg-white text-ink shadow-[0_1px_3px_rgba(12,12,13,0.14)]"
                     : "text-muted hover:text-ink",
                 )}
               >
-                <Icon className="size-3.5" />
+                <Icon className="size-3" />
                 {tab.label}
               </button>
             );
@@ -179,8 +232,33 @@ export function InspectorPanel({
             onSeek={onSeekPhrase}
           />
         ) : null}
+        {activeTab === "edit" ? (
+          <TimelineControls
+            project={project}
+            hasRuntimeFile={hasRuntimeFile}
+            onActivateTimeline={onActivateTimeline}
+            onAppendSegment={onAppendSegment}
+            onUpdateSegment={onUpdateSegment}
+            onMoveSegment={onMoveSegment}
+            onRemoveSegment={onRemoveSegment}
+            onAddAudioLayer={onAddAudioLayer}
+            onUpdateAudioLayer={onUpdateAudioLayer}
+            onRemoveAudioLayer={onRemoveAudioLayer}
+            onSetCaptions={onSetCaptions}
+            onSetTitles={onSetTitles}
+            onSetGraphics={onSetGraphics}
+            onSetSoundBed={onSetSoundBed}
+            onUpdateRecipeParams={onUpdateRecipeParams}
+          />
+        ) : null}
         {activeTab === "export" ? (
-          <OutputControls output={project.output} onUpdate={onUpdateOutput} />
+          <OutputControls
+            output={project.output}
+            onUpdate={onUpdateOutput}
+            onGenerate={onGenerate}
+            canGenerate={canGenerate}
+            rendering={rendering}
+          />
         ) : null}
       </div>
 

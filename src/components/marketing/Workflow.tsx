@@ -14,8 +14,8 @@ export function Workflow() {
             </h2>
           </div>
           <p className="max-w-[380px] text-[16px] leading-relaxed text-muted lg:pb-1.5">
-            Two moves are live in the Studio today. The other two belong to the local engine we
-            are building next — and every step says which is which.
+            All four moves are live in the Studio today: import, pick a style, generate locally
+            and download the real MP4. No timeline wrestling required.
           </p>
         </div>
 

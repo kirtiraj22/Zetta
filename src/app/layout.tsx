@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     template: "%s · Zetta",
   },
   description:
-    "Zetta turns plain talking-head footage into cinematic short-form: oversized type behind the speaker, kinetic captions and camera moves — composed and rendered on your own machine.",
+    "Zetta turns raw footage into finished styled shorts. Twelve live editing recipes — from Billboard and Eclipse to Documentary, Cinematic, Explainer and Minimal — combine with a multi-source timeline of video, images, captions, titles, graphics and audio, then render a real MP4 on your own machine. A local MCP server lets your own AI drive the same core.",
   applicationName: "Zetta",
   keywords: [
     "video editor",
@@ -62,14 +62,29 @@ export const metadata: Metadata = {
     "talking head",
     "kinetic typography",
     "local-first",
+    "local video renderer",
+    "FFmpeg",
     "Billboard",
+    "Eclipse",
+    "Layercut",
+    "Afterglow",
+    "Gridlock",
+    "Documentary",
+    "Newsprint",
+    "Sketchbook",
+    "Cinematic",
+    "Retro",
+    "Explainer",
+    "Minimal",
+    "MCP server",
+    "multi-source video editor",
   ],
   openGraph: {
     type: "website",
     siteName: "Zetta",
     title: "Zetta — Set your words in lights",
     description:
-      "Cinematic short-form from ordinary talking-head footage. Oversized type, kinetic captions and camera moves, rendered locally.",
+      "Twelve designed editing recipes and a multi-source timeline that turn raw footage into finished MP4 shorts, rendered locally on your own machine.",
     url: "/",
     images: [{ url: "/og.png", width: 1200, height: 630, alt: "Zetta — Set your words in lights." }],
   },
@@ -77,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Zetta — Set your words in lights",
     description:
-      "Cinematic short-form from ordinary talking-head footage — composed and rendered on your machine.",
+      "Raw media in, finished styled MP4 out — 12 editing recipes, multi-source editing and local MCP control rendered on your machine.",
     images: ["/og.png"],
   },
 };

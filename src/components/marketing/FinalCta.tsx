@@ -28,12 +28,13 @@ export function FinalCta() {
             <h2 className="mx-auto mt-5 max-w-[920px] text-balance text-[clamp(2.7rem,6.4vw,5.7rem)] font-medium leading-[0.94] tracking-[-0.05em] text-paper">
               Your next short deserves a{" "}
               <span className="font-serif font-normal italic tracking-[-0.025em] text-accent">
-                billboard.
+                system.
               </span>
             </h2>
             <p className="mx-auto mt-6 max-w-[530px] text-balance text-[16px] leading-relaxed text-paper/65">
-              Import a clip, dial in the Billboard look and watch the frame respond live. No
-              account, no upload, no render credits.
+              Import video, images or audio, choose one of 12 live recipes and generate a real MP4
+              on your own machine. Shape a multi-source timeline if you want, or let the recipe
+              handle the edit automatically. No account, no cloud upload, no render credits.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <ButtonLink href="/studio" size="lg" variant="light" className="w-full sm:w-auto">
@@ -41,16 +42,16 @@ export function FinalCta() {
                 <ArrowUpRight className="size-4" />
               </ButtonLink>
               <ButtonLink
-                href="#roadmap"
+                href="/styles"
                 size="lg"
                 variant="outline-light"
                 className="w-full sm:w-auto"
               >
-                See what ships next
+                Explore the styles
               </ButtonLink>
             </div>
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-paper/40">
-              Free foundation build · local transcription live · rendering in development
+              12 live recipes · multi-source Studio · local MCP server · payments not connected
             </p>
           </div>
         </div>

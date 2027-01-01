@@ -15,7 +15,9 @@ export function Footer() {
               <Badge tone="live" dot>
                 {SITE.version}
               </Badge>
-              <Badge tone="neutral">Rendering engine in development</Badge>
+              <Badge tone="live">Local render live</Badge>
+              <Badge tone="live">MCP stdio live</Badge>
+              <Badge tone="neutral">Payments not connected</Badge>
             </div>
           </div>
 
@@ -41,7 +43,7 @@ export function Footer() {
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-line pt-6 text-[12px] text-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 Zetta. Designed for the cutting room.</p>
+          <p>© 2026 Zetta. Twelve recipes, multi-source editing, real local renders.</p>
           <p className="font-mono text-[10px] uppercase tracking-[0.16em]">
             Local-first · No cloud upload
           </p>

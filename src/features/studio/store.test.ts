@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_PROJECT, MAX_SCRIPT_CHARS } from "./constants";
-import { normalizeProject, normalizeScript } from "./store";
+import { getStyleDefaults } from "@/features/styles/catalog";
+import {
+  applyStyleSelection,
+  normalizeProject,
+  normalizeRenderRecord,
+  normalizeScript,
+} from "./store";
 
 describe("normalizeScript", () => {
   it("normalises CRLF/CR newlines and caps length", () => {
@@ -50,15 +56,17 @@ describe("normalizeProject", () => {
       script: 42,
     });
 
+    const layercut = getStyleDefaults("layercut");
     expect(project).toEqual({
       ...DEFAULT_PROJECT,
+      styleId: "layercut",
       typography: {
-        fontId: DEFAULT_PROJECT.typography.fontId,
-        uppercase: DEFAULT_PROJECT.typography.uppercase,
+        fontId: layercut.typography.fontId,
+        uppercase: layercut.typography.uppercase,
         scale: 1.2,
       },
       palette: {
-        background: DEFAULT_PROJECT.palette.background,
+        background: layercut.palette.background,
         foreground: "#ffffff",
         accent: "#000000",
         presetId: "custom",
@@ -85,5 +93,100 @@ describe("normalizeProject", () => {
       palette: { background: "#0c1633", foreground: "#f3f0e5", accent: "#7aa2ff" },
     });
     expect(project.palette.presetId).toBe("cobalt");
+  });
+});
+
+describe("style selection and last render", () => {
+  it("applies style defaults and clears phrase edits while keeping output and source", () => {
+    const current = normalizeProject({
+      ...DEFAULT_PROJECT,
+      name: "Launch cut",
+      styleId: "billboard",
+      output: { aspect: "4:5", resolution: "1080p", fps: 60, container: "mp4" },
+      script: "Keep this line",
+      phraseEdits: { "phrase-01": { text: "Edited line" } },
+      transcript: {
+        language: "en",
+        model: "tiny",
+        segments: [
+          {
+            id: "s1",
+            text: "Edited line",
+            startMs: 0,
+            endMs: 1000,
+            words: [{ text: "Edited", startMs: 0, endMs: 500 }],
+          },
+        ],
+      },
+    });
+    const next = applyStyleSelection(current, "eclipse");
+    const eclipse = getStyleDefaults("eclipse");
+    expect(next.styleId).toBe("eclipse");
+    expect(next.typography).toEqual(eclipse.typography);
+    expect(next.palette).toEqual(eclipse.palette);
+    expect(next.phraseEdits).toEqual({});
+    expect(next.output).toEqual(current.output);
+    expect(next.script).toBe("Keep this line");
+    expect(next.transcript).toBe(current.transcript);
+    expect(applyStyleSelection(next, "eclipse")).toBe(next);
+  });
+
+  it("normalizes valid render records and rejects malformed ones", () => {
+    const valid = {
+      id: "r-abc1234567890abc12",
+      fileName: "launch-cut-eclipse.mp4",
+      url: "/api/renders/r-abc1234567890abc12/file",
+      styleId: "eclipse",
+      styleName: "Eclipse",
+      createdAt: "2026-12-31T07:55:04.540Z",
+      durationMs: 8000.4,
+      sourceDurationMs: 8000.2,
+      width: 720,
+      height: 1280,
+      fps: 30,
+      sizeBytes: 2605129,
+      specHash: "abc1234567890abc12",
+      sourceName: "clip.mp4",
+      projectName: "Launch cut",
+    };
+    const record = normalizeRenderRecord(valid);
+    expect(record).toMatchObject({
+      id: valid.id,
+      styleId: "eclipse",
+      durationMs: 8000,
+      width: 720,
+      height: 1280,
+      fileName: valid.fileName,
+    });
+    expect(normalizeRenderRecord({ ...valid, id: "../escape" })).toBeNull();
+    expect(normalizeRenderRecord({ ...valid, styleId: "unknown" })).toBeNull();
+    expect(normalizeRenderRecord({ ...valid, url: "https://example.com/x.mp4" })).toBeNull();
+    expect(normalizeRenderRecord({ ...valid, sizeBytes: -1 })).toBeNull();
+    expect(normalizeRenderRecord(null)).toBeNull();
+  });
+
+  it("restores a persisted lastRender through project normalization", () => {
+    const project = normalizeProject({
+      ...DEFAULT_PROJECT,
+      lastRender: {
+        id: "r-abc1234567890abc12",
+        fileName: "cut.mp4",
+        url: "/api/renders/r-abc1234567890abc12/file",
+        styleId: "gridlock",
+        styleName: "Gridlock",
+        createdAt: "2026-12-31T08:00:00.000Z",
+        durationMs: 8000,
+        sourceDurationMs: 8000,
+        width: 720,
+        height: 1280,
+        fps: 30,
+        sizeBytes: 1633821,
+        specHash: "abc1234567890abc12",
+        sourceName: "clip.mp4",
+        projectName: "Ship it",
+      },
+    });
+    expect(project.lastRender?.id).toBe("r-abc1234567890abc12");
+    expect(normalizeProject({ ...DEFAULT_PROJECT, lastRender: { id: "bad" } }).lastRender).toBeNull();
   });
 });

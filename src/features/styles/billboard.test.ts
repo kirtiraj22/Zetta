@@ -294,7 +294,7 @@ describe("Billboard recipe and registry", () => {
   it("exposes a live manifest matching the default draft", () => {
     expect(BILLBOARD_RECIPE.manifest).toMatchObject({
       id: "billboard",
-      version: 1,
+      version: 2,
       status: "live",
     });
     expect(BILLBOARD_RECIPE.manifest.defaults.typography).toEqual(DEFAULT_PROJECT.typography);
@@ -335,8 +335,38 @@ describe("Billboard recipe and registry", () => {
     expect(phrases[0].caption).toBe("Set your words in lights.");
   });
 
-  it("registers Billboard as the only live style for now", () => {
-    expect(Object.keys(STYLE_RECIPES)).toEqual(["billboard"]);
+  it("registers all twelve live recipes in the catalog", () => {
+    expect(Object.keys(STYLE_RECIPES)).toEqual([
+      "billboard",
+      "eclipse",
+      "layercut",
+      "afterglow",
+      "gridlock",
+      "documentary",
+      "newsprint",
+      "sketchbook",
+      "cinematic",
+      "retro",
+      "explainer",
+      "minimal",
+    ]);
     expect(getStyleRecipe("billboard")).toBe(BILLBOARD_RECIPE);
+    for (const id of [
+      "billboard",
+      "eclipse",
+      "layercut",
+      "afterglow",
+      "gridlock",
+      "documentary",
+      "newsprint",
+      "sketchbook",
+      "cinematic",
+      "retro",
+      "explainer",
+      "minimal",
+    ] as const) {
+      expect(getStyleRecipe(id).manifest.id).toBe(id);
+      expect(getStyleRecipe(id).manifest.status).toBe("live");
+    }
   });
 });

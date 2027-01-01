@@ -14,7 +14,8 @@ const PROMISES = [
   {
     icon: HardDrive,
     title: "No upload step",
-    description: "Your clip opens through a local object URL in the browser. It never crosses the network.",
+    description:
+      "Your video, images and audio open through local object URLs. Transcription and rendering talk only to local routes on this machine.",
   },
   {
     icon: CircleSlash,
@@ -25,15 +26,15 @@ const PROMISES = [
     icon: WifiOff,
     title: "No connection required",
     description:
-      "After the one-time speech-tool download, transcription, edits and previews work with Wi-Fi off. Local rendering will too.",
+      "After the one-time speech-tool download, transcription, previews and local MP4 renders work with Wi-Fi off.",
   },
 ] as const;
 
 const PIPELINE = [
   {
     icon: FileVideo,
-    title: "Your clip",
-    note: "Read straight from disk — phone, camera, screen recording.",
+    title: "Your media",
+    note: "Video, images and audio read straight from disk — phone, camera, screen recording or music.",
     tag: "Local file",
   },
   {
@@ -44,20 +45,20 @@ const PIPELINE = [
   },
   {
     icon: ListTree,
-    title: "Timeline spec",
-    note: "The draft compiles into a deterministic edit description.",
+    title: "Composition plan",
+    note: "Your draft and multi-source timeline compile into a deterministic edit description.",
     tag: "JSON",
   },
   {
     icon: Clapperboard,
     title: "FFmpeg render",
-    note: "Cuts, compositing, typography, camera motion and audio mix.",
+    note: "Local FFmpeg encoding for cuts, transitions, compositing, typography, titles, graphics, camera motion and the audio mix.",
     tag: "FFmpeg",
   },
   {
     icon: CheckCircle2,
     title: "Finished MP4",
-    note: "Framed for where it is going: 9:16, 4:5, 1:1 or 16:9.",
+    note: "Saved to your local output shelf for playback and download — 9:16, 4:5, 1:1 or 16:9.",
     tag: "H.264 · AAC",
   },
 ] as const;
@@ -90,9 +91,9 @@ export function LocalFirst() {
                 </span>
               </h2>
               <p className="mt-6 max-w-[480px] text-[16px] leading-relaxed text-paper/65">
-                The Studio previews local files in your browser, and on-device transcription runs
-                on your own CPU once you opt in. The render engine we are building next finishes
-                the job on your own hardware — no queue, no credit meter, no copy in someone
+                The Studio previews local files in your browser, on-device transcription runs on
+                your own CPU once you opt in, and the bundled FFmpeg engine renders the finished
+                MP4 on your own hardware — no queue, no credit meter, no copy in someone
                 else&apos;s bucket.
               </p>
 
@@ -124,7 +125,7 @@ export function LocalFirst() {
                 <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-paper/50">
                   Local pipeline
                 </p>
-                <Badge tone="dark">Transcription live · render in development</Badge>
+                <Badge tone="dark">Multi-source + local render live</Badge>
               </div>
 
               <ol className="relative mt-6">
@@ -157,9 +158,11 @@ export function LocalFirst() {
               </ol>
 
               <p className="mt-6 rounded-[14px] border border-white/10 bg-white/[0.03] px-4 py-3 text-[12px] leading-relaxed text-paper/55">
-                Automatic transcription already runs locally with whisper.cpp after an explicit
-                tool download. Cuts, compositing and MP4 export are still in development — the
-                current preview is a style study, not rendered footage.
+                Automatic transcription runs locally with whisper.cpp after an explicit tool
+                download. Rendering runs locally with the bundled ffmpeg-static binary. Temporary
+                files are cleaned up after each job; finished MP4s stay in{" "}
+                <code className="font-mono text-[10.5px] text-paper/70">.zetta/renders</code> until
+                you delete them. No cloud bucket, no render credits.
               </p>
             </div>
           </div>

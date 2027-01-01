@@ -6,10 +6,28 @@ import type {
   TranscriptSegment,
   TranscriptWord,
 } from "@/features/rendering/contracts";
+import type {
+  MediaAsset,
+  RecipeParams,
+  TimelineAudioLayer,
+  TimelineCaption,
+  TimelineGraphic,
+  TimelinePlan,
+  TimelineSegment,
+  TimelineTitle,
+} from "@/features/editing/contracts";
+import {
+  estimateTimelineDuration,
+  getEffectiveTimeline,
+  normalizeMediaAssets,
+  normalizeRecipeParams,
+  normalizeTimelinePlan,
+} from "@/features/editing/validation";
 import {
   MAX_CAPTION_CHARS,
   MAX_EMPHASIS_WORDS,
 } from "@/features/styles/billboard";
+import { getStyleDefaults, getStyleManifest, isStyleId } from "@/features/styles/catalog";
 import { clamp, isRecord } from "@/lib/utils";
 import {
   ASPECT_OPTIONS,
@@ -30,8 +48,10 @@ import type {
   PaletteSettings,
   PhraseEdit,
   PhraseMode,
+  RenderRecord,
   ResolutionId,
   StudioProject,
+  StyleId,
   TranscriptSource,
   TypographySettings,
 } from "./types";
@@ -195,6 +215,64 @@ function normalizePhraseMode(raw: unknown): PhraseMode {
   return raw === "manual" ? "manual" : "auto";
 }
 
+/** Apply a style's recipe defaults while keeping source, phrases and output settings. */
+export function applyStyleSelection(current: StudioProject, styleId: StyleId): StudioProject {
+  if (!isStyleId(styleId) || current.styleId === styleId) return current;
+  const defaults = getStyleDefaults(styleId);
+  return {
+    ...current,
+    styleId,
+    typography: { ...defaults.typography },
+    palette: { ...defaults.palette },
+    phraseEdits: {},
+  };
+}
+
+/** Validate a persisted render record before trusting it in the UI. */
+export function normalizeRenderRecord(raw: unknown): RenderRecord | null {
+  if (!isRecord(raw)) return null;
+  if (typeof raw.id !== "string" || !/^r-[a-z0-9-]{6,64}$/.test(raw.id)) return null;
+  if (typeof raw.fileName !== "string" || !raw.fileName.trim()) return null;
+  if (typeof raw.url !== "string" || !raw.url.startsWith("/api/renders/")) return null;
+  if (!isStyleId(raw.styleId)) return null;
+  if (typeof raw.createdAt !== "string" || Number.isNaN(Date.parse(raw.createdAt))) return null;
+  const numeric: Array<keyof RenderRecord> = [
+    "durationMs",
+    "sourceDurationMs",
+    "width",
+    "height",
+    "fps",
+    "sizeBytes",
+  ];
+  for (const key of numeric) {
+    const value = raw[key];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  }
+  return {
+    id: raw.id,
+    fileName: raw.fileName.slice(0, 200),
+    url: raw.url,
+    styleId: raw.styleId,
+    styleName:
+      typeof raw.styleName === "string" && raw.styleName.trim()
+        ? raw.styleName.trim().slice(0, 40)
+        : getStyleManifest(raw.styleId).name,
+    createdAt: raw.createdAt,
+    durationMs: Math.round(raw.durationMs as number),
+    sourceDurationMs: Math.round(raw.sourceDurationMs as number),
+    width: Math.round(raw.width as number),
+    height: Math.round(raw.height as number),
+    fps: Math.round(raw.fps as number),
+    sizeBytes: Math.round(raw.sizeBytes as number),
+    specHash: typeof raw.specHash === "string" ? raw.specHash.slice(0, 64) : raw.id.slice(2),
+    sourceName: typeof raw.sourceName === "string" ? raw.sourceName.slice(0, 200) : "",
+    projectName:
+      typeof raw.projectName === "string" && raw.projectName.trim()
+        ? raw.projectName.trim().slice(0, 64)
+        : "Untitled short",
+  };
+}
+
 /** Validate anything read from storage and merge it over safe defaults. */
 export function normalizeProject(raw: unknown): StudioProject {
   if (!isRecord(raw)) return DEFAULT_PROJECT;
@@ -205,25 +283,34 @@ export function normalizeProject(raw: unknown): StudioProject {
       ? raw.name.trim().slice(0, 64)
       : base.name;
 
+  const styleId: StyleId = isStyleId(raw.styleId) ? raw.styleId : base.styleId;
+  const styleDefaults = getStyleDefaults(styleId);
+
   const typographyRaw = isRecord(raw.typography) ? raw.typography : {};
   const fontId = FONT_OPTIONS.some((font) => font.id === typographyRaw.fontId)
     ? (typographyRaw.fontId as FontId)
-    : base.typography.fontId;
+    : styleDefaults.typography.fontId;
   const typography: TypographySettings = {
     fontId,
     uppercase:
-      typeof typographyRaw.uppercase === "boolean" ? typographyRaw.uppercase : base.typography.uppercase,
+      typeof typographyRaw.uppercase === "boolean"
+        ? typographyRaw.uppercase
+        : styleDefaults.typography.uppercase,
     scale:
       typeof typographyRaw.scale === "number" && Number.isFinite(typographyRaw.scale)
         ? clamp(typographyRaw.scale, 0.8, 1.2)
-        : base.typography.scale,
+        : styleDefaults.typography.scale,
   };
 
   const paletteRaw = isRecord(raw.palette) ? raw.palette : {};
   const colors = {
-    background: isHexColor(paletteRaw.background) ? paletteRaw.background : base.palette.background,
-    foreground: isHexColor(paletteRaw.foreground) ? paletteRaw.foreground : base.palette.foreground,
-    accent: isHexColor(paletteRaw.accent) ? paletteRaw.accent : base.palette.accent,
+    background: isHexColor(paletteRaw.background)
+      ? paletteRaw.background
+      : styleDefaults.palette.background,
+    foreground: isHexColor(paletteRaw.foreground)
+      ? paletteRaw.foreground
+      : styleDefaults.palette.foreground,
+    accent: isHexColor(paletteRaw.accent) ? paletteRaw.accent : styleDefaults.palette.accent,
   };
   const matchedPreset = findPresetByColors(colors);
   const palette: PaletteSettings = {
@@ -234,12 +321,12 @@ export function normalizeProject(raw: unknown): StudioProject {
   const outputRaw = isRecord(raw.output) ? raw.output : {};
   const aspect = ASPECT_OPTIONS.some((option) => option.id === outputRaw.aspect)
     ? (outputRaw.aspect as AspectRatioId)
-    : base.output.aspect;
+    : styleDefaults.output.aspect;
   const resolution: ResolutionId =
     outputRaw.resolution === "1080p" || outputRaw.resolution === "720p"
       ? outputRaw.resolution
-      : base.output.resolution;
-  const fps: FrameRate = outputRaw.fps === 60 ? 60 : 30;
+      : styleDefaults.output.resolution;
+  const fps: FrameRate = outputRaw.fps === 60 ? 60 : styleDefaults.output.fps;
 
   const output: OutputSettings = {
     aspect,
@@ -252,11 +339,16 @@ export function normalizeProject(raw: unknown): StudioProject {
   const transcript = normalizeTranscript(raw.transcript);
   const transcriptSource = transcript ? normalizeTranscriptSource(raw.transcriptSource) : null;
   const phraseEdits = transcript ? normalizePhraseEdits(raw.phraseEdits) : {};
+  const lastRender = normalizeRenderRecord(raw.lastRender);
+  const media = normalizeMediaAssets(raw.media);
+  const timeline = normalizeTimelinePlan(raw.timeline) ?? null;
+  const recipeParams =
+    normalizeRecipeParams(raw.recipeParams) ?? { ...(base.recipeParams ?? { intensity: 1 }) };
 
   return {
     version: 1,
     name,
-    styleId: "billboard",
+    styleId,
     typography,
     palette,
     output,
@@ -266,6 +358,47 @@ export function normalizeProject(raw: unknown): StudioProject {
     transcriptSource,
     phraseEdits,
     phraseMode: normalizePhraseMode(raw.phraseMode),
+    lastRender,
+    media,
+    timeline,
+    recipeParams,
+  };
+}
+
+function emptyTimeline(): TimelinePlan {
+  return {
+    segments: [],
+    audio: [],
+    captions: [],
+    titles: [],
+    graphics: [],
+    soundBed: true,
+  };
+}
+
+function nextUniqueId(existing: { id?: string }[], prefix: "seg" | "audio", pad = 2): string {
+  const taken = new Set(existing.map((item) => item.id).filter(Boolean));
+  let index = existing.length + 1;
+  let candidate = `${prefix}-${String(index).padStart(pad, "0")}`;
+  while (taken.has(candidate)) {
+    index += 1;
+    candidate = `${prefix}-${String(index).padStart(pad, "0")}`;
+  }
+  return candidate;
+}
+
+function defaultSegmentForAsset(asset: MediaAsset, id: string): TimelineSegment {
+  return {
+    id,
+    mediaId: asset.id,
+    transition: "cut",
+    fit: "cover",
+    ...(asset.kind === "image"
+      ? { durationMs: 3000 }
+      : {
+          sourceStartMs: 0,
+          ...(asset.durationMs ? { sourceEndMs: asset.durationMs } : {}),
+        }),
   };
 }
 
@@ -435,6 +568,283 @@ export function useStudioProject() {
     );
   }, []);
 
+  const selectStyle = useCallback((styleId: StyleId) => {
+    if (!isStyleId(styleId)) return;
+    updateProject((current) => applyStyleSelection(current, styleId));
+  }, []);
+
+  const setLastRender = useCallback((render: RenderRecord | null) => {
+    updateProject((current) => {
+      const normalized = normalizeRenderRecord(render);
+      if (!normalized && current.lastRender === null) return current;
+      return { ...current, lastRender: normalized };
+    });
+  }, []);
+
+  const setSingleMedia = useCallback((asset: MediaAsset) => {
+    updateProject((current) => ({
+      ...current,
+      media: normalizeMediaAssets([asset]),
+      timeline: null,
+    }));
+  }, []);
+
+  const addMediaAssets = useCallback(
+    (assets: MediaAsset[], options?: { activateTimeline?: boolean }) => {
+      if (assets.length === 0) return;
+      updateProject((current) => {
+        const normalized = normalizeMediaAssets(assets);
+        if (normalized.length === 0) return current;
+        const merged = new Map<string, MediaAsset>();
+        for (const asset of current.media ?? []) merged.set(asset.id, asset);
+        for (const asset of normalized) merged.set(asset.id, asset);
+        const media = normalizeMediaAssets([...merged.values()]);
+
+        let timeline = current.timeline ?? null;
+        if (options?.activateTimeline) {
+          if (timeline) {
+            const existingIds = new Set(timeline.segments.map((segment) => segment.mediaId));
+            const additions = normalized
+              .filter(
+                (asset) =>
+                  (asset.kind === "video" || asset.kind === "image") &&
+                  !existingIds.has(asset.id),
+              )
+              .map((asset) => defaultSegmentForAsset(asset, ""));
+            if (additions.length > 0) {
+              const segments = [...timeline.segments];
+              for (const addition of additions) {
+                const id = nextUniqueId(segments, "seg");
+                segments.push({ ...addition, id });
+              }
+              timeline =
+                normalizeTimelinePlan({ ...timeline, segments }) ?? timeline;
+            }
+          } else {
+            timeline = getEffectiveTimeline({ ...current, media, timeline: null });
+          }
+        }
+        return { ...current, media, timeline };
+      });
+    },
+    [],
+  );
+
+  const updateMediaAsset = useCallback((id: string, patch: Partial<MediaAsset>) => {
+    updateProject((current) => {
+      const existing = (current.media ?? []).find((asset) => asset.id === id);
+      if (!existing) return current;
+      const normalized = normalizeMediaAssets([{ ...existing, ...patch, id }])[0];
+      if (!normalized) return current;
+      return {
+        ...current,
+        media: (current.media ?? []).map((asset) => (asset.id === id ? normalized : asset)),
+      };
+    });
+  }, []);
+
+  const removeMediaAsset = useCallback((id: string) => {
+    updateProject((current) => {
+      const media = (current.media ?? []).filter((asset) => asset.id !== id);
+      let timeline = current.timeline ?? null;
+      if (timeline) {
+        const next = normalizeTimelinePlan({
+          ...timeline,
+          segments: timeline.segments.filter((segment) => segment.mediaId !== id),
+          audio: (timeline.audio ?? []).filter((layer) => layer.mediaId !== id),
+        });
+        timeline = next ?? null;
+      }
+      return { ...current, media, timeline };
+    });
+  }, []);
+
+  const clearMedia = useCallback(() => {
+    updateProject((current) => ({ ...current, media: [], timeline: null }));
+  }, []);
+  const activateTimeline = useCallback(() => {
+    updateProject((current) => {
+      if (current.timeline) return current;
+      const timeline = getEffectiveTimeline(current);
+      return timeline ? { ...current, timeline } : current;
+    });
+  }, []);
+
+
+  const appendSegment = useCallback((mediaId: string) => {
+    updateProject((current) => {
+      const asset = (current.media ?? []).find((item) => item.id === mediaId);
+      if (!asset || asset.kind === "audio") return current;
+      const base = current.timeline ?? getEffectiveTimeline(current) ?? emptyTimeline();
+      const id = nextUniqueId(base.segments, "seg");
+      const segment = defaultSegmentForAsset(asset, id);
+      const timeline = normalizeTimelinePlan({
+        ...base,
+        segments: [...base.segments, segment],
+      });
+      return timeline ? { ...current, timeline } : current;
+    });
+  }, []);
+
+  const updateSegment = useCallback(
+    (segmentId: string, patch: Partial<Omit<TimelineSegment, "id">>) => {
+      updateProject((current) => {
+        const base = current.timeline ?? getEffectiveTimeline(current);
+        if (!base) return current;
+        const timeline = normalizeTimelinePlan({
+          ...base,
+          segments: base.segments.map((segment) =>
+            segment.id === segmentId ? { ...segment, ...patch, id: segment.id } : segment,
+          ),
+        });
+        return timeline ? { ...current, timeline } : current;
+      });
+    },
+    [],
+  );
+
+  const moveSegment = useCallback((segmentId: string, direction: -1 | 1) => {
+    updateProject((current) => {
+      const base = current.timeline ?? getEffectiveTimeline(current);
+      if (!base) return current;
+      const index = base.segments.findIndex((segment) => segment.id === segmentId);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= base.segments.length) return current;
+      const segments = [...base.segments];
+      [segments[index], segments[target]] = [segments[target], segments[index]];
+      if (segments[0]?.transition && segments[0].transition !== "cut") {
+        segments[0] = { ...segments[0], transition: "cut" };
+      }
+      const timeline = normalizeTimelinePlan({ ...base, segments });
+      return timeline ? { ...current, timeline } : current;
+    });
+  }, []);
+
+  const removeSegment = useCallback((segmentId: string) => {
+    updateProject((current) => {
+      const base = current.timeline ?? getEffectiveTimeline(current);
+      if (!base) return current;
+      const segments = base.segments.filter((segment) => segment.id !== segmentId);
+      if (segments[0]?.transition && segments[0].transition !== "cut") {
+        segments[0] = { ...segments[0], transition: "cut" };
+      }
+      const timeline = normalizeTimelinePlan({ ...base, segments });
+      return timeline ? { ...current, timeline } : current;
+    });
+  }, []);
+
+  const withTimeline = useCallback(
+    (mutator: (timeline: TimelinePlan, current: StudioProject) => TimelinePlan) => {
+      updateProject((current) => {
+        const base = current.timeline ?? getEffectiveTimeline(current) ?? emptyTimeline();
+        const timeline = normalizeTimelinePlan(mutator(base, current));
+        return timeline ? { ...current, timeline } : current;
+      });
+    },
+    [],
+  );
+
+  const setCaptions = useCallback(
+    (captions: TimelineCaption[]) => {
+      withTimeline((timeline) => ({ ...timeline, captions }));
+    },
+    [withTimeline],
+  );
+
+  const setTitles = useCallback(
+    (titles: TimelineTitle[]) => {
+      withTimeline((timeline) => ({ ...timeline, titles }));
+    },
+    [withTimeline],
+  );
+
+  const setGraphics = useCallback(
+    (graphics: TimelineGraphic[]) => {
+      withTimeline((timeline) => ({ ...timeline, graphics }));
+    },
+    [withTimeline],
+  );
+
+  const setSoundBed = useCallback(
+    (soundBed: boolean) => {
+      withTimeline((timeline) => ({ ...timeline, soundBed }));
+    },
+    [withTimeline],
+  );
+
+  const addAudioLayer = useCallback(
+    (mediaId: string) => {
+      updateProject((current) => {
+        const asset = (current.media ?? []).find((item) => item.id === mediaId);
+        if (!asset || asset.kind !== "audio") return current;
+        const base = current.timeline ?? getEffectiveTimeline(current) ?? emptyTimeline();
+        const mediaMap = new Map((current.media ?? []).map((item) => [item.id, item]));
+        const estimate = estimateTimelineDuration(base, mediaMap);
+        const total = Math.max(
+          1000,
+          estimate.durationMs > 0 ? estimate.durationMs : (asset.durationMs ?? 5000),
+        );
+        const id = nextUniqueId(base.audio ?? [], "audio");
+        const layer: TimelineAudioLayer = {
+          id,
+          mediaId,
+          startMs: 0,
+          sourceStartMs: 0,
+          volume: 0.35,
+          fadeInMs: 200,
+          fadeOutMs: 400,
+          loop: asset.durationMs ? asset.durationMs < total : true,
+        };
+        const timeline = normalizeTimelinePlan({
+          ...base,
+          audio: [...(base.audio ?? []), layer],
+        });
+        return timeline ? { ...current, timeline } : current;
+      });
+    },
+    [],
+  );
+
+  const updateAudioLayer = useCallback(
+    (layerId: string, patch: Partial<Omit<TimelineAudioLayer, "id" | "mediaId">>) => {
+      updateProject((current) => {
+        const base = current.timeline ?? getEffectiveTimeline(current);
+        if (!base) return current;
+        const timeline = normalizeTimelinePlan({
+          ...base,
+          audio: (base.audio ?? []).map((layer) =>
+            layer.id === layerId ? { ...layer, ...patch, id: layer.id } : layer,
+          ),
+        });
+        return timeline ? { ...current, timeline } : current;
+      });
+    },
+    [],
+  );
+
+  const removeAudioLayer = useCallback((layerId: string) => {
+    updateProject((current) => {
+      const base = current.timeline ?? getEffectiveTimeline(current);
+      if (!base) return current;
+      const timeline = normalizeTimelinePlan({
+        ...base,
+        audio: (base.audio ?? []).filter((layer) => layer.id !== layerId),
+      });
+      return timeline ? { ...current, timeline } : current;
+    });
+  }, []);
+
+  const updateRecipeParams = useCallback((patch: Partial<RecipeParams>) => {
+    updateProject((current) => {
+      const merged = normalizeRecipeParams({
+        ...(current.recipeParams ?? { intensity: 1 }),
+        ...patch,
+      });
+      const recipeParams = merged ?? { ...(current.recipeParams ?? { intensity: 1 }) };
+      return { ...current, recipeParams };
+    });
+  }, []);
+
   const resetProject = useCallback(() => {
     cachedProject = {
       ...DEFAULT_PROJECT,
@@ -442,6 +852,9 @@ export function useStudioProject() {
       palette: { ...DEFAULT_PROJECT.palette },
       output: { ...DEFAULT_PROJECT.output },
       phraseEdits: {},
+      media: [],
+      timeline: null,
+      recipeParams: { ...(DEFAULT_PROJECT.recipeParams ?? { intensity: 1 }) },
     };
     if (typeof window !== "undefined") persistProject(cachedProject);
     emit();
@@ -463,6 +876,26 @@ export function useStudioProject() {
     setPhraseEdit,
     clearPhraseEdits,
     setPhraseMode,
+    selectStyle,
+    setLastRender,
     resetProject,
+    setSingleMedia,
+    addMediaAssets,
+    updateMediaAsset,
+    removeMediaAsset,
+    clearMedia,
+    activateTimeline,
+    appendSegment,
+    updateSegment,
+    moveSegment,
+    removeSegment,
+    setCaptions,
+    setTitles,
+    setGraphics,
+    setSoundBed,
+    addAudioLayer,
+    updateAudioLayer,
+    removeAudioLayer,
+    updateRecipeParams,
   };
 }
