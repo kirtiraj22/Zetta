@@ -8,21 +8,21 @@ const PILLARS = [
     title: "Style packs, not presets",
     status: "Live",
     description:
-      "Every look is a versioned recipe — typography, palette, phrase planner, pacing, cuts, grade, motion and procedural sound stored as data. Five are live now: Billboard, Eclipse, Layercut, Afterglow and Gridlock.",
+      "Every look is a versioned recipe — typography, palette, phrase planner, pacing, cuts, composition, grade, motion and procedural sound stored as data. Twelve are live now: Billboard, Eclipse, Layercut, Afterglow, Gridlock, Documentary, Newsprint, Sketchbook, Cinematic, Retro, Explainer and Minimal.",
   },
   {
     icon: ListTree,
     title: "A deterministic timeline",
     status: "Live",
     description:
-      "Your draft compiles into a deterministic render plan with a content hash. The FFmpeg engine consumes it in one pass, so the same project produces the same cut and unchanged renders can be reused from cache.",
+      "Your draft and multi-source timeline compile into a deterministic render plan with a content hash. The local FFmpeg engine consumes it to produce the same cut from the same sources, and unchanged renders can be reused from cache.",
   },
   {
     icon: Bot,
     title: "One project core, two doors",
-    status: "Planned",
+    status: "Live",
     description:
-      "The Studio and a future MCP server will call the same project operations. An agent will import, trim, style and render exactly what you could click yourself — no separate automation path to keep in sync.",
+      "Studio and the local MCP stdio server share the same project schema, recipe catalog, validation, composition planner and local renderer. An agent can inspect authorized media, create and validate a plan, then render exactly what you could build yourself — no second editing engine to keep in sync.",
   },
   {
     icon: KeyRound,

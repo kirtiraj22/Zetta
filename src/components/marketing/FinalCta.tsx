@@ -32,8 +32,9 @@ export function FinalCta() {
               </span>
             </h2>
             <p className="mx-auto mt-6 max-w-[530px] text-balance text-[16px] leading-relaxed text-paper/65">
-              Import a clip, choose one of five live styles and generate a real MP4 on your own
-              machine. No account, no cloud upload, no render credits.
+              Import video, images or audio, choose one of 12 live recipes and generate a real MP4
+              on your own machine. Shape a multi-source timeline if you want, or let the recipe
+              handle the edit automatically. No account, no cloud upload, no render credits.
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <ButtonLink href="/studio" size="lg" variant="light" className="w-full sm:w-auto">
@@ -50,7 +51,7 @@ export function FinalCta() {
               </ButtonLink>
             </div>
             <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.18em] text-paper/40">
-              Five live styles · real local MP4 renders · payments &amp; MCP not connected
+              12 live recipes · multi-source Studio · local MCP server · payments not connected
             </p>
           </div>
         </div>

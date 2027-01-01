@@ -13,15 +13,15 @@ import {
 } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/primitives";
-import { DEMO_DISCLOSURE, STYLE_DEMOS } from "@/config/demos";
+import { DEMO_COUNT, DEMO_DISCLOSURE, LIVE_RECIPE_COUNT, STYLE_DEMOS } from "@/config/demos";
 import { getStyleDefaults } from "@/features/styles/catalog";
 import { cn, formatBytes, formatDuration } from "@/lib/utils";
 
 const EASE = [0.16, 1, 0.3, 1] as const;
 
 const HERO_CHIPS = [
-  { icon: Layers3, label: "Five live styles" },
-  { icon: Clapperboard, label: "Real local MP4 renders" },
+  { icon: Layers3, label: `${LIVE_RECIPE_COUNT} live recipes` },
+  { icon: Clapperboard, label: "Multi-source timeline & audio" },
   { icon: HardDrive, label: "Stays on your machine" },
   { icon: CircleSlash, label: "No render credits" },
 ] as const;
@@ -77,11 +77,11 @@ export function Hero() {
               <span className="rounded-full bg-ink px-2 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] leading-none text-paper">
                 0.2
               </span>
-              Five styles. Real local renders.
+              {LIVE_RECIPE_COUNT} live recipes. Real local renders.
             </span>
             <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white/75 px-3.5 py-1.5 text-[12.5px] font-medium text-ink-soft backdrop-blur">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-              Watch five finished MP4s below
+              Watch {DEMO_COUNT} finished demo MP4s below
             </span>
           </motion.div>
 
@@ -102,9 +102,9 @@ export function Hero() {
             {...fadeUp(0.16)}
             className="mt-6 max-w-[690px] text-balance text-[17px] leading-[1.55] text-muted sm:text-[19px]"
           >
-            Zetta turns raw talking-head footage into finished, styled shorts. Pick one of five
-            editing recipes — cuts, typography, grade, camera moves and sound are composed and
-            rendered to a real MP4 on your own machine.
+            Zetta turns raw footage into finished, styled shorts. Pick one of {LIVE_RECIPE_COUNT} live
+            recipes — or build a multi-source timeline with captions, titles, graphics and audio —
+            and render a real MP4 on your own machine.
           </motion.p>
 
           <motion.ul
@@ -135,7 +135,7 @@ export function Hero() {
               <ArrowUpRight className="size-4" />
             </ButtonLink>
             <ButtonLink href="#styles" size="lg" variant="outline" className="w-full sm:w-auto">
-              See the five styles
+              See all {LIVE_RECIPE_COUNT} styles
               <ArrowDownRight className="size-4" />
             </ButtonLink>
           </motion.div>
@@ -258,7 +258,7 @@ export function Hero() {
               <div className="flex flex-col lg:h-full lg:justify-between lg:py-2">
                 <div>
                   <p className="font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-paper/55">
-                    Pick a style to preview
+                    Pick a rendered demo to preview
                   </p>
                   <div
                     role="radiogroup"
@@ -314,7 +314,12 @@ export function Hero() {
                 </div>
 
                 <div className="mt-6">
-                  <ButtonLink href="/studio" variant="light" size="md" className="w-full">
+                  <ButtonLink
+                    href={`/studio?style=${active.styleId}`}
+                    variant="light"
+                    size="md"
+                    className="w-full"
+                  >
                     Open this look in Studio
                     <ArrowUpRight className="size-4" />
                   </ButtonLink>

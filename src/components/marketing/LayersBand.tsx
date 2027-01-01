@@ -168,7 +168,7 @@ const LAYERS: readonly Layer[] = [
   {
     index: "02",
     title: "Type",
-    description: "Display type, captions and graphics composed to the recipe.",
+    description: "Display type, captions, titles, cards and callouts composed to the recipe.",
     icon: TypeIcon,
     art: <TypeArt />,
   },
@@ -189,7 +189,7 @@ const LAYERS: readonly Layer[] = [
   {
     index: "05",
     title: "Sound",
-    description: "Procedural hits, ticks and tones mixed under the voice.",
+    description: "Procedural hits, ticks, tones and imported music layers mixed under the voice.",
     icon: Volume2,
     art: <SoundArt />,
   },
@@ -226,7 +226,7 @@ export function LayersBand() {
             </div>
             <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.16em] text-paper/65">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-              5 layers · one clip
+              5 layers · multi-source
             </span>
           </div>
 
@@ -262,7 +262,7 @@ export function LayersBand() {
 
           <div className="relative mt-7 flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-accent px-5 py-4 text-ink">
             <p className="text-[14px] font-medium tracking-[-0.01em]">
-              Every style builds all five from one raw clip and renders them in one FFmpeg pass.
+              Every recipe builds all five across your video, image and audio sources and renders a real MP4 locally.
             </p>
             <p className="hidden font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-ink/70 lg:block">
               Cut / Type / Motion / Camera / Sound

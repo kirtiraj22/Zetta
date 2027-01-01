@@ -7,6 +7,7 @@ import { ArrowUpRight, Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { ButtonLink } from "@/components/ui/Button";
 import { Container } from "@/components/ui/primitives";
+import { LIVE_RECIPE_COUNT } from "@/config/demos";
 import { PRIMARY_NAV } from "@/config/site";
 import { cn } from "@/lib/utils";
 
@@ -42,9 +43,9 @@ export function Navbar() {
         <div className="shell flex h-9 items-center justify-center gap-2 text-center text-[12px] leading-none">
           <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
           <span className="truncate text-paper/85">
-            <span className="font-medium text-paper">Zetta 0.2</span> — five styles &amp; real local MP4
-            renders
-            <span className="hidden md:inline"> · import a clip, pick a look, nothing hits a cloud.</span>
+            <span className="font-medium text-paper">Zetta 0.2</span> — {LIVE_RECIPE_COUNT} recipes,
+            multi-source timeline &amp; real local MP4 renders
+            <span className="hidden md:inline"> · import clips, images &amp; audio, nothing hits a cloud.</span>
           </span>
           <Link
             href="/studio"

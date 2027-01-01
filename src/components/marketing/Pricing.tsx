@@ -16,8 +16,9 @@ export function Pricing() {
           </h2>
           <p className="mx-auto mt-5 max-w-[580px] text-[16.5px] leading-relaxed text-muted">
             No credits, no usage meters, no render-count anxiety. Everything live today —
-            five styles, local transcription and local MP4 rendering — is free in this build.
-            Paid licences and checkout are planned, not connected.
+            12 recipes, multi-source editing, the local MCP server, local transcription and local
+            MP4 rendering — is free in this build. Paid licences and checkout are planned, not
+            connected.
           </p>
         </div>
 

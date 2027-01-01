@@ -15,7 +15,7 @@ const PROMISES = [
     icon: HardDrive,
     title: "No upload step",
     description:
-      "Your clip opens through a local object URL. Transcription and rendering talk only to local routes on this machine.",
+      "Your video, images and audio open through local object URLs. Transcription and rendering talk only to local routes on this machine.",
   },
   {
     icon: CircleSlash,
@@ -33,8 +33,8 @@ const PROMISES = [
 const PIPELINE = [
   {
     icon: FileVideo,
-    title: "Your clip",
-    note: "Read straight from disk — phone, camera, screen recording.",
+    title: "Your media",
+    note: "Video, images and audio read straight from disk — phone, camera, screen recording or music.",
     tag: "Local file",
   },
   {
@@ -45,14 +45,14 @@ const PIPELINE = [
   },
   {
     icon: ListTree,
-    title: "Timeline spec",
-    note: "The draft compiles into a deterministic edit description.",
+    title: "Composition plan",
+    note: "Your draft and multi-source timeline compile into a deterministic edit description.",
     tag: "JSON",
   },
   {
     icon: Clapperboard,
     title: "FFmpeg render",
-    note: "One local pass for cuts, compositing, typography, camera motion and the audio mix.",
+    note: "Local FFmpeg encoding for cuts, transitions, compositing, typography, titles, graphics, camera motion and the audio mix.",
     tag: "FFmpeg",
   },
   {
@@ -125,7 +125,7 @@ export function LocalFirst() {
                 <p className="font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-paper/50">
                   Local pipeline
                 </p>
-                <Badge tone="dark">Transcription + local render live</Badge>
+                <Badge tone="dark">Multi-source + local render live</Badge>
               </div>
 
               <ol className="relative mt-6">
