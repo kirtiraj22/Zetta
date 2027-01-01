@@ -1,6 +1,18 @@
 import { getStyleManifest, STYLE_IDS } from "@/features/styles/catalog";
 import type { StyleId } from "@/features/studio/types";
 
+/** The five original recipes that have a real, committed 8-second demo MP4. */
+export const DEMO_STYLE_IDS = [
+  "billboard",
+  "eclipse",
+  "layercut",
+  "afterglow",
+  "gridlock",
+] as const satisfies readonly StyleId[];
+
+export const LIVE_RECIPE_COUNT = STYLE_IDS.length;
+export const DEMO_COUNT = DEMO_STYLE_IDS.length;
+
 export interface StyleDemo {
   styleId: StyleId;
   name: string;
@@ -34,8 +46,12 @@ export interface StyleDemo {
  * Real output rendered by `src/server/local-processing/render/engine.ts`
  * from trimmed Pexels stock clips (silent) with scripted manual copy and
  * procedural sound. These are demos, not simulated previews.
+ *
+ * Only styles with an actual file in `public/demos/` belong here. The other
+ * live recipes are listed on the styles page without pretending a missing
+ * video exists.
  */
-export const STYLE_DEMOS: readonly StyleDemo[] = STYLE_IDS.map((id) => {
+export const STYLE_DEMOS: readonly StyleDemo[] = DEMO_STYLE_IDS.map((id) => {
   const manifest = getStyleManifest(id);
   const base = {
     styleId: id,
@@ -99,7 +115,6 @@ export const STYLE_DEMOS: readonly StyleDemo[] = STYLE_IDS.map((id) => {
         output: { width: 720, height: 1280, fps: 30, durationMs: 8000, sizeBytes: 1633821 },
       };
     case "billboard":
-    default:
       return {
         ...base,
         script: [
@@ -118,5 +133,9 @@ export function getStyleDemo(id: StyleId): StyleDemo {
   return STYLE_DEMOS.find((demo) => demo.styleId === id) ?? STYLE_DEMOS[0];
 }
 
+export function hasStyleDemo(id: StyleId): boolean {
+  return STYLE_DEMOS.some((demo) => demo.styleId === id);
+}
+
 export const DEMO_DISCLOSURE =
-  "Real 8-second MP4s rendered locally by the Zetta FFmpeg engine · silent Pexels stock footage · scripted demo copy · procedural sound.";
+  "Five real 8-second MP4s rendered locally by the Zetta FFmpeg engine from silent Pexels stock footage with scripted demo copy and procedural sound. All 12 recipes are live in Studio; the other seven do not ship a pre-rendered demo clip here — open them in Studio to render your own.";

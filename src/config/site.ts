@@ -15,7 +15,7 @@ export const FOOTER_LINKS: readonly { title: string; links: readonly NavLink[] }
   {
     title: "Explore",
     links: [
-      { label: "Five styles", href: "/styles" },
+      { label: "12 styles", href: "/styles" },
       { label: "Workflow", href: "/#workflow" },
       { label: "Local-first", href: "/#local-first" },
       { label: "Pricing", href: "/#pricing" },
@@ -36,11 +36,12 @@ export const FOOTER_LINKS: readonly { title: string; links: readonly NavLink[] }
     links: [
       { label: "Open Studio", href: "/studio" },
       { label: "Output library", href: "/renders" },
+      { label: "All 12 recipes", href: "/styles" },
+      { label: "Cinematic style", href: "/studio?style=cinematic" },
+      { label: "Documentary style", href: "/studio?style=documentary" },
+      { label: "Explainer style", href: "/studio?style=explainer" },
       { label: "Billboard style", href: "/studio?style=billboard" },
-      { label: "Eclipse style", href: "/studio?style=eclipse" },
-      { label: "Layercut style", href: "/studio?style=layercut" },
-      { label: "Afterglow style", href: "/studio?style=afterglow" },
-      { label: "Gridlock style", href: "/studio?style=gridlock" },
+      { label: "Retro style", href: "/studio?style=retro" },
     ],
   },
 ] as const;
@@ -48,5 +49,6 @@ export const FOOTER_LINKS: readonly { title: string; links: readonly NavLink[] }
 export const SITE = {
   name: "Zetta",
   version: "Studio 0.2",
-  tagline: "Five designed editing recipes. One raw clip. A finished MP4, rendered on your machine.",
+  tagline:
+    "Twelve live editing recipes. Multi-source video, image and audio editing. A finished MP4, rendered on your machine.",
 } as const;
