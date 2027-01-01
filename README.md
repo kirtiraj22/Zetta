@@ -1,10 +1,24 @@
 # Zetta
 
-**Set your words in lights.** Zetta is a local-first short-form video studio: import raw talking-head footage, choose one of five designed editing recipes, and render a finished, styled MP4 on your own machine.
+**Local-first video creation and editing.** Import video, images and audio; shape a multi-source timeline with captions, titles, graphics and sound; choose one of **12 live creative recipes**; and render a real MP4 on your own machine. A real **MCP stdio server** lets your own AI client inspect authorised workspace media and drive the same projects, validation, composition planner and renderer as the Studio.
 
-Zetta Studio 0.2 ships five live recipes — **Billboard**, **Eclipse**, **Layercut**, **Afterglow** and **Gridlock** — plus local Whisper transcription, a real single-pass FFmpeg renderer, and a local output shelf with playback and download. It is deliberately automatic first: pick a style and Generate; manual type, colour, phrase and output controls are optional fine-tunes.
+No cloud upload, render credits, paid AI APIs or fake processing are required. Cutting, compositing, typography, titles, graphics, camera motion, grading, sound synthesis/mixing and H.264/AAC encoding all run locally through the bundled `ffmpeg-static` binary. Automatic transcription uses local `whisper.cpp` after an explicit opt-in tool download.
+
+## What is live in this build
+
+- **Studio multi-source editing** — video, still-image and audio imports; ordered timeline segments with trims, durations, fit modes (`cover` / `contain`), source volume and transitions (`cut`, `fade`, `dip-black`, `slide-left`, `slide-up`, `zoom`, `flash`, `wipe`); timeline captions; title cards; graphics/callouts (lower-third, stat card, callout, checklist, chapter); external audio layers with trim, fades, volume, looping and a procedural sound bed.
+- **12 live recipes** — Billboard, Eclipse, Layercut, Afterglow and Gridlock (original five) plus Documentary, Newsprint, Sketchbook, Cinematic, Retro, Explainer and Minimal. Each recipe is a versioned data definition with typography, palette, phrase planning, pacing, camera/grade treatment, ASS overlay language, composition grammar, procedural sound and treatment metadata. See the [styles page](http://localhost:3000/styles) and `src/features/styles/catalog.ts`.
+- **One shared editing foundation** — browser drafts, the render API and MCP all use the same schema (`src/features/editing/`), normalisation/validation, effective timeline, plan application, composition compiler (`src/server/local-processing/render/composition.ts`) and local FFmpeg engine.
+- **Real local rendering** — single-clip legacy renders keep the original one-clip path; any project with multiple sources, images/audio or an explicit timeline uses the composition engine. Output is a real H.264/AAC MP4 saved to `.zetta/renders`, with content-hash caching, progress, cancellation, playback and download.
+- **Local media analysis** — FFmpeg-only metadata probing, representative frame extraction (JPEG) and scene-boundary detection (`select` + `showinfo`), with no ffprobe dependency. No fake semantic understanding.
+- **Optional local Whisper transcription** — explicit setup downloads a Linux x64 whisper.cpp binary and tiny.en model into `.zetta/`; custom binaries/models can be supplied through environment variables. Transcription is real or reports an error.
+- **MCP stdio server** — built with the official `@modelcontextprotocol/sdk`. Exposes 30 tools, 3 resources + 2 resource templates and 3 prompts for capabilities, recipes, workspace media analysis, projects, editing plans, validation, timeline setters, render jobs, progress/wait/cancel and finished output metadata. See [`docs/MCP.md`](docs/MCP.md).
+- **Output library** — `/renders` and the Studio output shelf list finished local renders through `/api/renders`, stream MP4s with Range support at `/api/renders/<id>/file`, and allow deletion.
+- **Honest marketing site** — `/` and `/styles` present all 12 live recipes and the real multi-source/MCP capability. Only the original five recipes have committed demo MP4s; the other seven show clearly labelled static recipe studies made from live defaults, not fake videos.
 
 ## Run it
+
+Requires Node.js with npm. Linux x64 is the tested platform (the managed local Whisper download is Linux x64 glibc only).
 
 ```bash
 npm install
@@ -12,9 +26,11 @@ npm run dev
 ```
 
 - Marketing site: <http://localhost:3000>
-- Five-style catalog: <http://localhost:3000/styles>
-- Studio: <http://localhost:3000/studio> (deep links: `/studio?style=eclipse`)
-- Local output library: <http://localhost:3000/renders>
+- Styles catalogue: <http://localhost:3000/styles>
+- Studio: <http://localhost:3000/studio> (deep links: `/studio?style=cinematic`)
+- Output library: <http://localhost:3000/renders>
+
+Production and checks:
 
 ```bash
 npm run build      # production build
@@ -25,117 +41,95 @@ npm run test       # Vitest suite
 npm run check      # lint + typecheck + test
 ```
 
-Copy `.env.example` to `.env.local` if you want to override `NEXT_PUBLIC_SITE_URL`, `ZETTA_DATA_DIR`, `FFMPEG_PATH` or the local Whisper paths.
+MCP quick start:
 
-## What is live
+```bash
+# Recommended in terminals and documents; --silent keeps npm's banner off stdout.
+npm run --silent mcp -- --workspace /absolute/path/to/footage --workspace /absolute/path/to/music
 
-### Five complete editing recipes
+# Or launch directly (recommended in MCP client config):
+./node_modules/.bin/tsx src/mcp/stdio.ts --workspace /absolute/path/to/footage
+```
 
-Every recipe has its own typography defaults, palette, phrase planner, cut pacing, ASS compositing, FFmpeg grade/camera treatment and procedural sound bed. They are defined once in `src/features/styles/` and consumed by the Studio picker, browser preview, render planner, renderer and marketing catalog.
+For MCP client configuration, tool/resource/prompt reference and the workspace security boundary, read [`docs/MCP.md`](docs/MCP.md).
 
-| Style | Direction | Default look |
-| --- | --- | --- |
-| **Billboard** | Oversized word behind the speaker, lead caption, slow camera push | Anton · Ember |
-| **Eclipse** | Cobalt slam type, serif accent, word-pop caption, drifting marquee | Archivo Black · Cobalt |
-| **Layercut** | Editorial cards, checklist rows, index rail, serif pull word | Archivo Black · Lime |
-| **Afterglow** | Warm letterboxed film look, full-frame serif pull quotes, calm captions | Instrument Serif · Dusk |
-| **Gridlock** | Bone-paper brutalist grid, numbered cells, condensed type, hard cuts | Anton · Bone |
+## Studio workflow
 
-Defaults render 9:16 at 720p / 30 fps; 1080p, 4:5, 1:1, 16:9 and 60 fps are selectable. 720p is the default because rendering runs on local CPU.
+1. **Import media** — choose or drop video, image and/or audio files. Single-video drafts preserve the original automatic single-clip flow. Adding more files or any image/audio creates a multi-source library and timeline automatically.
+2. **Pick a recipe** — the 12 style cards switch typography, palette, phrase pacing, grade, camera motion, overlay language and procedural sound. Manual fine-tunes remain available in the look/output inspector.
+3. **Shape the timeline (optional)** — in the Edit tab, trim or shorten clips, append stills and set durations, reorder/remove segments, choose transitions and fit, add image/video segments, and tune source volume. Add captions, titles, graphics and audio layers with explicit timings.
+4. **Generate** — the project goes to `/api/render`. A single legacy video without a timeline uses `runLocalRender`; composition projects use `runUploadedProjectRender` → shared composition planner → local FFmpeg composition engine. You can cancel during render.
+5. **Review and download** — finished files appear in the output shelf and `/renders`. The preview in the Studio is an approximate composition view; the rendered MP4 is the source of truth.
 
-### Automatic local workflow
+### Drafts and reloads
 
-1. **Import** — choose or drop a video. It previews from a browser object URL.
-2. **Pick a style** — selecting a style applies its typography and palette defaults.
-3. **Transcribe (optional but automatic for speech)** — after an explicit one-time tool download, local `whisper.cpp` + bundled FFmpeg extract word-level timestamps on your CPU. No transcript leaves the machine.
-4. **Generate** — one local FFmpeg pass plans dead-air cuts from the transcript (or uses scripted manual copy), retimes phrases, frames/crops to the chosen aspect, applies fast color grading and camera motion, burns ASS typography/graphics and mixes a procedural sound bed with the source voice. Output is H.264/AAC MP4 saved under `.zetta/renders/` with JSON metadata.
-5. **Watch, download, delete** — the finished MP4 plays in the Studio, appears on `/renders`, and can be downloaded or removed.
+Draft project JSON is saved in browser `localStorage`. Imported file handles are intentionally **not** copied into browser storage and cannot be re-opened after reload. The Studio marks missing runtime files and provides a **Re-attach** control per asset in the Source panel; rendering is blocked until required files for the effective timeline are re-attached. MCP/host projects are different: they store workspace-relative paths in `<ZETTA_DATA_DIR>/projects` and re-resolve them against configured workspace roots.
 
-### Real rendered demos on the website
+## Recipes
 
-`public/demos/` contains five real 8-second 720p MP4s rendered by this engine, with poster frames. They use silent Pexels stock footage as input, scripted manual copy and procedural sound. They are not browser simulations. See `public/demos/CREDITS.md` for footage links and provenance.
+All 12 are implemented in `src/features/styles/catalog.ts` and produce real ASS overlays, grade/camera settings and procedural sound beds.
 
-### Honest states
-
-- Browser preview is labelled approximate; only server-returned completed records backed by a real file appear as finished MP4s.
-- Missing Whisper tools never auto-download; setup requires an explicit click and verifies pinned sizes and SHA-256 digests.
-- The managed Whisper setup targets Linux x64 glibc; other platforms can provide `whisper-cli` and a GGML model via env vars.
-- Payments, licence activation, an MCP server and app installers are **not implemented**. Pricing displays planned launch prices and non-interactive status notes; no checkout is connected.
-- Speaker matte/segmentation is not implemented: oversized type is composited with block panels/masks and gradients rather than a foreground cutout.
-
-## Local transcription setup
-
-Automatic transcription needs two local assets: the `whisper.cpp` CPU CLI and a GGML model. Nothing is downloaded on page load or import; the Studio checks runtime availability and a download starts only after clicking **Download local speech tools** (or `POST /api/transcription/setup`).
-
-- **Managed engine:** `whisper.cpp` b5907, `whisper-bin-ubuntu-x64.tar.gz`, 10,413,708 bytes.
-- **Managed model:** `ggml-tiny.en-q5_1.bin`, 32,166,155 bytes.
-- **About 41 MB total**, SHA-256 verified before use.
-- **Linux x64 (glibc), CPU only.** On macOS, Windows or other architectures supply `whisper-cli` on `PATH` / `WHISPER_BIN_PATH` and a model via `WHISPER_MODEL_PATH`.
-- Temporary job files live in `.zetta/tmp/` and are removed after success, failure or cancellation.
-
-| Variable | Purpose |
+| Recipe | Direction |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Metadata base URL. |
-| `ZETTA_DATA_DIR` | Data directory for runtime, models, temp jobs and `renders/` (default `./.zetta`). |
-| `WHISPER_BIN_PATH` | Custom `whisper-cli` executable. |
-| `WHISPER_MODEL_PATH` | Custom GGML model file. |
-| `FFMPEG_PATH` | Override the bundled `ffmpeg-static` binary. |
-| `WHISPER_LANGUAGE` | Language hint (default `en`). |
-| `WHISPER_THREADS` | CPU threads (default `min(4, cores)`). |
+| Billboard | Oversized ember display type, lead captions, ember grade, procedural hits |
+| Eclipse | Cobalt type slams, word-pop captions, marquee drift, deep sub hits |
+| Layercut | Lime glass cards, checklist rows, index rail, editorial grid |
+| Afterglow | Warm dusk serif pull-quote scenes, film grain, slow drift |
+| Gridlock | Bone-paper brutalist grid, numbered cells, hard snaps |
+| Documentary | Letterboxed archival framing, serif evidence captions, chapter stamps |
+| Newsprint | Masthead, column rules, red-ink ticker captions, press hits |
+| Sketchbook | Paper grid, tilted note cards, marker callouts |
+| Cinematic | 2.39:1 scope bars, teal/amber grade, anamorphic title pushes |
+| Retro | VHS scanlines, chroma-offset type, channel bugs |
+| Explainer | Numbered step rail, diagram nodes, checklist callouts |
+| Minimal | Whitespace, hairline rules, one quiet line |
 
-## Rendering details
+### Demo availability
 
-- **Runtime:** bundled `ffmpeg-static` 7.0.2. `ffprobe` is not shipped; `probe.ts` parses `ffmpeg -i` banner output.
-- **Single pass:** source trim/concat + framing + grade + camera motion + ASS burn-in + audio mix are combined into one FFmpeg graph.
-- **Overlay:** ASS events built in `src/features/rendering/ass.ts`; all rectangles/panels use scaled JetBrains Mono `█` text events, never ASS vector drawing (`\p1`). Identical dialogue lines are deduplicated.
-- **Sound:** `sound.ts` synthesizes a deterministic 48 kHz stereo WAV bed and phrase-synced hits/ticks per style; FFmpeg mixes it under source audio when present.
-- **Cache:** compiled plans include a SHA-256 hash over style, project, source metadata, cut plan and retimed phrases; unchanged renders reuse the existing file.
-- **Speed:** locally measured on a 4-core machine, an 8-second 720p render takes roughly 19–23 seconds. Longer clips and 1080p take proportionally longer.
-- **API:** `POST /api/render` streams NDJSON stages/progress, `GET /api/renders` lists records, `GET/DELETE /api/renders/[id]` handles one record, and `GET /api/renders/[id]/file` streams the MP4 with Range/206 support.
+The five original recipes have committed real 8-second demo MP4s in `public/demos/` (see `public/demos/CREDITS.md`), rendered locally by the FFmpeg engine from silent Pexels stock footage with scripted demo copy and procedural sound. The seven newer recipes are live in the Studio but **do not have pre-rendered demo clips on this site**; their cards and `/styles` entries show labelled static recipe studies and link to open the recipe in Studio. No stock footage was added to hide missing capability.
 
-## Not implemented yet
+## Local data, media and limits
 
-- MCP server / agent control (`src/features/automation/contracts.ts`, planned only).
-- Dodo Payments checkout, subscriptions and server-side licence activation (`src/features/commercial/contracts.ts`, planned only).
-- Desktop app packaging / installers.
-- Speaker segmentation/matte cutout.
-- Cloud sync/accounts (intentionally out of scope for the local-first build).
+- Default data directory: `./.zetta/` (override with `ZETTA_DATA_DIR` or MCP `--data-dir`).
+  - `renders/` — completed MP4s and JSON records used by the output library
+  - `projects/` — MCP/host projects (`p-…json`)
+  - `models/`, `runtime/whisper/` — opt-in managed Whisper assets
+  - `tmp/` — per-request upload and render work directories, removed after completion/cancel
+- Uploaded files are streamed to temporary local files and cleaned up after the request. Render request limits: up to 64 media assets, 10 minutes output duration, 1 GB per file, 2 GB total upload.
+- Project validation limits include 64 media assets, 80 timeline segments, 24 audio layers, 500 captions, 80 titles and 80 graphics.
+- Supported extensions: video `mp4, mov, m4v, webm, mkv, avi`; image `jpg, jpeg, png, webp, bmp, gif`; audio `mp3, wav, m4a, aac, flac, ogg, opus, aiff`, subject to FFmpeg decoders.
+- Output sizes follow the selected short edge (`1080p` or `720p`) and aspect ratio (`9:16`, `4:5`, `1:1`, `16:9`) at `30` or `60` fps. Output is H.264/AAC in MP4.
+- MCP media access is restricted to explicitly configured workspace directories: canonical paths, `realpath` containment, traversal/absolute/backslash/NUL rejection, escaping symlinks rejected, unsupported files rejected. Browser uploads never use the workspace reader.
+- FFmpeg calls are direct argument-array spawns (no shell), using the bundled binary unless `FFMPEG_PATH` is set.
+
+Copy `.env.example` to `.env.local` to override `NEXT_PUBLIC_SITE_URL`, `ZETTA_DATA_DIR`, `FFMPEG_PATH`, `ZETTA_WORKSPACE_DIRS` or Whisper paths/settings.
 
 ## Verification
 
-```bash
-npm run check
-```
+`npm run typecheck`, `npm run lint`, `npm test` and `npm run build` are the standard gates. The Vitest suite includes:
 
-The Vitest suite covers transcription JSON parsing and runtime helpers, phrase planning/edits, five-style catalog invariants, deterministic timeline compilation, ASS generation with no `\p1` and dedupe, dead-air cut planning, render-plan hashing/coercion, WAV sound synthesis, render library validation, project normalization and style selection, and transcript UI state.
+- shared validation/normalisation, effective timelines, editing-plan application and duration/transition grouping;
+- composition planning, deterministic hashes, audio capping, captions/overlays and error paths;
+- 12-style ASS overlays and 12 deterministic procedural WAV sound beds;
+- workspace configuration, traversal/symlink containment and listing safety;
+- an official MCP SDK client integration test covering tool/resource/prompt discovery, workspace media inspection/frames/scenes, project CRUD, plans/setters, validation, a **real local MP4 render**, cancellation and error paths.
 
-## Project layout
+The repository's verification map is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Browser Studio E2E and official-SDK MCP stdio smoke runs were exercised against the production build with local files generated through the bundled FFmpeg; final Studio and MCP MP4s were independently checked with FFmpeg metadata and full decode verification.
 
-```text
-src/
-├── app/
-│   ├── page.tsx, styles/page.tsx, renders/page.tsx, studio/page.tsx
-│   ├── layout.tsx, globals.css
-│   └── api/
-│       ├── transcription/…          local Whisper runtime/setup/job routes
-│       └── render/, renders/…       local FFmpeg render + output library
-├── components/
-│   ├── brand/, ui/                  logo, buttons, badges, primitives
-│   └── marketing/                   Navbar, Hero, StyleGallery, Workflow, LocalFirst, BuildStatus, Pricing, FAQ, Footer
-├── config/                          site nav, marketing copy/FAQ, real demo metadata
-├── features/
-│   ├── studio/                      store, types, constants, phrases, hooks, preview compositions, Studio components
-│   ├── styles/                      five recipe manifests/defaults/planners + palettes
-│   ├── rendering/                   contracts, deterministic timeline, ASS builder, render library UI
-│   ├── processing/                  Whisper JSON parser + wire contracts
-│   ├── automation/                  planned MCP contracts (no server)
-│   └── commercial/                  display plans + planned licensing contracts
-├── lib/utils.ts
-└── server/local-processing/
-    ├── ffmpeg.ts, runtime.ts, provision.ts, run-process.ts, transcribe.ts, stream-response.ts
-    └── render/                      probe, cut-plan, plan, sound, engine, library
-```
+## Honest limitations and not-yet-built items
 
-## Fonts and licenses
+- **Payments and licensing are not connected.** Price cards are planned launch prices, not offers. Dodo Payments checkout, webhooks, licence issuance and device activation are unimplemented/planned.
+- **No generative video/image synthesis or built-in LLM chat.** Zetta is a deterministic local editing/rendering platform plus an MCP server for an external AI client. Optional local Whisper is the only speech model shipped/configured here.
+- **No background removal, matting, object tracking, face detection, semantic shot classification or automatic b-roll generation.** Scene boundaries use FFmpeg visual change detection; transcript timing comes from Whisper. There is no pretence of semantic understanding beyond those tools.
+- **No cloud rendering, GPU path or background worker.** Composition renders are CPU-heavy; a multi-second 720p composition can take tens of seconds on a typical machine.
+- **The Studio's composition preview is approximate** (source thumbnail/primary preview + timeline summary/overlays); exact cuts/compositing come from the real render.
+- **Whisper setup is opt-in and platform-specific.** Managed download currently targets Linux x64 glibc; supply your own `WHISPER_BIN_PATH` / `WHISPER_MODEL_PATH` on other platforms. Transcription fails loudly when the runtime is missing or finds no speech.
+- **MCP render job status is in-process.** Render files and records persist; live job snapshots/progress and the `render_list`/`zetta://renders/{jobId}` job registry reset when the MCP process restarts.
+- **MCP output retrieval returns local metadata and an absolute local output path**, plus the local Studio library URL. It does not stream MP4 bytes over MCP.
+- **Only five recipes have pre-rendered demo clips.** The other seven are live and render on demand; their static cards are labelled as recipe studies.
 
-Bundled OFL font files and licence texts live in `public/fonts/`: Anton, Archivo Black, Instrument Sans, Instrument Serif and JetBrains Mono. Demo footage credits are in `public/demos/CREDITS.md`.
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system boundaries, data model, render pipeline, Studio/API/MCP flows, security, test map and limitations.
+- [`docs/MCP.md`](docs/MCP.md) — MCP transport, CLI/env setup, client config, complete tool/resource/prompt catalogue, workflow, security and verification.
+- [`public/demos/CREDITS.md`](public/demos/CREDITS.md) — demo stock footage and font credits.

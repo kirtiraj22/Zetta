@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     template: "%s · Zetta",
   },
   description:
-    "Zetta turns raw talking-head footage into finished styled shorts. Five editing recipes — Billboard, Eclipse, Layercut, Afterglow and Gridlock — compose cuts, type, grade, motion and sound into a real MP4 rendered on your own machine.",
+    "Zetta turns raw footage into finished styled shorts. Twelve live editing recipes — from Billboard and Eclipse to Documentary, Cinematic, Explainer and Minimal — combine with a multi-source timeline of video, images, captions, titles, graphics and audio, then render a real MP4 on your own machine. A local MCP server lets your own AI drive the same core.",
   applicationName: "Zetta",
   keywords: [
     "video editor",
@@ -69,13 +69,22 @@ export const metadata: Metadata = {
     "Layercut",
     "Afterglow",
     "Gridlock",
+    "Documentary",
+    "Newsprint",
+    "Sketchbook",
+    "Cinematic",
+    "Retro",
+    "Explainer",
+    "Minimal",
+    "MCP server",
+    "multi-source video editor",
   ],
   openGraph: {
     type: "website",
     siteName: "Zetta",
     title: "Zetta — Set your words in lights",
     description:
-      "Five designed editing recipes that turn raw footage into finished MP4 shorts, rendered locally on your own machine.",
+      "Twelve designed editing recipes and a multi-source timeline that turn raw footage into finished MP4 shorts, rendered locally on your own machine.",
     url: "/",
     images: [{ url: "/og.png", width: 1200, height: 630, alt: "Zetta — Set your words in lights." }],
   },
@@ -83,7 +92,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Zetta — Set your words in lights",
     description:
-      "Raw clip in, finished styled MP4 out — five editing recipes rendered locally on your machine.",
+      "Raw media in, finished styled MP4 out — 12 editing recipes, multi-source editing and local MCP control rendered on your machine.",
     images: ["/og.png"],
   },
 };
