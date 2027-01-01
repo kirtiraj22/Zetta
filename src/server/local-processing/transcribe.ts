@@ -4,6 +4,7 @@ import type {
   TranscriptionErrorCode,
   TranscriptionStreamEvent,
 } from "@/features/processing/contracts";
+import type { Transcript } from "@/features/rendering/contracts";
 import { AudioExtractionError, extractAudioToWav } from "./ffmpeg";
 import { ensureDataDir, getTempDir } from "./paths";
 import { getTranscriptionRuntimeStatus } from "./runtime";
@@ -147,6 +148,64 @@ function classifyFailure(error: unknown): {
     message: "Local transcription failed unexpectedly. Check the clip and try again.",
     includeRuntime: false,
   };
+}
+
+/**
+ * Transcribe a file already on this machine (workspace media or a project
+ * asset) through the same local FFmpeg -> whisper.cpp CPU pipeline.
+ */
+export async function transcribeLocalFile({
+  inputPath,
+  signal,
+  onProgress,
+}: {
+  inputPath: string;
+  signal: AbortSignal;
+  onProgress?: (progress: number) => void;
+}): Promise<Transcript> {
+  if (signal.aborted) throw new ProcessAbortError();
+  const status = getTranscriptionRuntimeStatus();
+  if (!status.ready) {
+    throw new TranscriptionRunError(
+      "runtime-not-ready",
+      status.issues[0]?.message ?? "Local transcription is not set up yet.",
+    );
+  }
+  const tempRoot = await ensureDataDir(getTempDir());
+  const workDir = await mkdtemp(path.join(tempRoot, "transcribe-"));
+  try {
+    const wavPath = path.join(workDir, "audio-16k.wav");
+    await extractAudioToWav({
+      ffmpegPath: status.ffmpeg.path as string,
+      inputPath,
+      outputPath: wavPath,
+      signal,
+    });
+    const transcript = await transcribeWavWithWhisperCli({
+      binaryPath: status.whisper.binary.path as string,
+      modelPath: status.whisper.model.path as string,
+      modelId: status.whisper.model.id,
+      wavPath,
+      workDir,
+      language: status.whisper.language,
+      threads: status.whisper.threads,
+      signal,
+      onProgress: (progress) => onProgress?.(Math.min(1, Math.max(0, progress))),
+    });
+    const wordCount = transcript.segments.reduce(
+      (sum, segment) => sum + segment.words.length,
+      0,
+    );
+    if (wordCount === 0) {
+      throw new TranscriptionRunError(
+        "no-speech",
+        "No speech was detected in this clip. Try a clip with clearer speech.",
+      );
+    }
+    return transcript;
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => undefined);
+  }
 }
 
 /**

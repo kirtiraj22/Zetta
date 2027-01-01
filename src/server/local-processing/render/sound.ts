@@ -232,6 +232,20 @@ function seedFor(id: StyleId): number {
       return 0x4d5e6f;
     case "gridlock":
       return 0x5e6f70;
+    case "documentary":
+      return 0x617283;
+    case "newsprint":
+      return 0x728394;
+    case "sketchbook":
+      return 0x8394a5;
+    case "cinematic":
+      return 0x94a5b6;
+    case "retro":
+      return 0xa5b6c7;
+    case "explainer":
+      return 0xb6c7d8;
+    case "minimal":
+      return 0xc7d8e9;
   }
 }
 
@@ -372,6 +386,228 @@ export function synthesizeSoundBed(input: SoundBedInput): Buffer {
       });
       mix.pluck(boundary + 0.02, 523.25, 0.065, 0.3, 0.18);
       mix.pluck(boundary + 0.06, 659.25, 0.04, 0.34, -0.18);
+    }
+  } else if (input.styleId === "documentary") {
+    // Low archival drone, sparse cello-like swells and restrained impacts.
+    [55.0, 82.41, 110.0, 164.81].forEach((freq, index) =>
+      mix.tone({
+        startSec: 0,
+        durationSec,
+        freqStart: freq,
+        amp: 0.052 / (1 + index * 0.32),
+        attack: 1.6,
+        release: 2.0,
+        pan: (index - 1.5) * 0.22,
+        harmonic: 0.22,
+        curve: "soft",
+      }),
+    );
+    mix.noise(0, durationSec, 0.014, seed, { attack: 0.9, release: 1.1 });
+    for (let t = 1.2; t < durationSec; t += 3.6) {
+      mix.tone({
+        startSec: t,
+        durationSec: Math.min(2.8, durationSec - t),
+        freqStart: 146.83,
+        amp: 0.032,
+        attack: 0.9,
+        release: 1.2,
+        pan: -0.18,
+        harmonic: 0.18,
+        curve: "soft",
+      });
+    }
+    for (const boundary of boundaries) {
+      mix.kick(boundary, 0.24, 82, 36, 0.45);
+      mix.noise(boundary, 0.22, 0.035, seed + Math.floor(boundary * 43), {
+        attack: 0.01,
+        release: 0.18,
+      });
+      mix.pluck(boundary + 0.03, 293.66, 0.035, 0.42, 0.22);
+    }
+  } else if (input.styleId === "newsprint") {
+    // Press-room rhythm: dry typewriter clicks, brass-like stabs, tight hits.
+    const beat = 0.5;
+    let step = 0;
+    for (let t = 0; t < durationSec; t += beat / 2) {
+      if (step % 2 === 0) {
+        mix.click(t, 0.15, 2100 + (step % 4) * 220, 0.016, step % 4 === 0 ? -0.22 : 0.22);
+      } else {
+        mix.click(t, 0.07, 3400, 0.01, 0.08);
+      }
+      if (step % 8 === 0) mix.kick(t, 0.3, 105, 48, 0.16);
+      if (step % 8 === 4) mix.noise(t, 0.09, 0.11, seed + step, { attack: 0.003, release: 0.07 });
+      step += 1;
+    }
+    for (let t = 0; t < durationSec; t += 2) {
+      mix.pluck(t + 0.25, 246.94, 0.035, 0.13, -0.2);
+      mix.pluck(t + 0.5, 293.66, 0.028, 0.12, 0.2);
+    }
+    for (const boundary of boundaries) {
+      mix.kick(boundary, 0.36, 120, 42, 0.2);
+      mix.click(boundary, 0.2, 1800, 0.02);
+      mix.noise(Math.max(0, boundary - 0.1), 0.16, 0.06, seed + Math.floor(boundary * 59), {
+        attack: 0.004,
+        release: 0.12,
+      });
+    }
+  } else if (input.styleId === "sketchbook") {
+    // Warm plucked notes, pencil taps and a light paper-page texture.
+    [110.0, 164.81, 220.0].forEach((freq, index) =>
+      mix.tone({
+        startSec: 0,
+        durationSec,
+        freqStart: freq,
+        amp: 0.025 / (1 + index * 0.3),
+        attack: 1.1,
+        release: 1.4,
+        pan: (index - 1) * 0.28,
+        harmonic: 0.12,
+        curve: "soft",
+      }),
+    );
+    const notes = [261.63, 293.66, 329.63, 392.0, 440.0, 392.0, 329.63, 293.66];
+    const step = 0.42;
+    let noteIndex = 0;
+    for (let t = 0.1; t < durationSec; t += step) {
+      mix.pluck(t, notes[noteIndex % notes.length], 0.04, 0.2, ((noteIndex % 3) - 1) * 0.22);
+      if (noteIndex % 3 === 0) mix.click(t, 0.035, 1250, 0.024, 0.1);
+      noteIndex += 1;
+    }
+    mix.noise(0, durationSec, 0.012, seed, { attack: 0.7, release: 0.8 });
+    for (const boundary of boundaries) {
+      mix.click(boundary, 0.13, 900, 0.03, -0.1);
+      mix.pluck(boundary + 0.04, 523.25, 0.055, 0.22, 0.18);
+      mix.noise(Math.max(0, boundary - 0.08), 0.2, 0.035, seed + Math.floor(boundary * 67), {
+        sweep: true,
+        attack: 0.04,
+        release: 0.16,
+      });
+    }
+  } else if (input.styleId === "cinematic") {
+    // Low braams, wide fifth drones, wind and sparse sub drops.
+    [36.71, 73.42, 110.0].forEach((freq, index) =>
+      mix.tone({
+        startSec: 0,
+        durationSec,
+        freqStart: freq,
+        amp: 0.06 / (1 + index * 0.35),
+        attack: 1.8,
+        release: 2.2,
+        pan: (index - 1) * 0.3,
+        harmonic: 0.38,
+        curve: "soft",
+      }),
+    );
+    mix.noise(0, durationSec, 0.02, seed, { attack: 1.2, release: 1.4 });
+    for (let t = 0.8; t < durationSec; t += 4.2) {
+      mix.tone({
+        startSec: t,
+        durationSec: Math.min(2.6, durationSec - t),
+        freqStart: 55.0,
+        freqEnd: 36.71,
+        amp: 0.075,
+        attack: 0.35,
+        release: 1.3,
+        pan: 0.1,
+        harmonic: 0.5,
+      });
+    }
+    for (const boundary of boundaries) {
+      mix.kick(boundary, 0.34, 88, 32, 0.5);
+      mix.noise(Math.max(0, boundary - 0.4), 0.9, 0.05, seed + Math.floor(boundary * 73), {
+        sweep: true,
+        attack: 0.3,
+        release: 0.5,
+      });
+      mix.pluck(boundary + 0.04, 146.83, 0.055, 0.38, -0.24);
+    }
+  } else if (input.styleId === "retro") {
+    // VHS synth arpeggio, gated kick/snare and tape hiss.
+    mix.noise(0, durationSec, 0.025, seed, { attack: 0.3, release: 0.4 });
+    const arp = [110.0, 164.81, 220.0, 329.63, 440.0, 329.63, 220.0, 164.81];
+    const sixteenth = 0.15;
+    let step = 0;
+    for (let t = 0; t < durationSec; t += sixteenth) {
+      mix.pluck(t, arp[step % arp.length], step % 4 === 0 ? 0.058 : 0.04, 0.07, step % 2 === 0 ? -0.28 : 0.28);
+      if (step % 4 === 0) mix.kick(t, 0.32, 125, 44, 0.15);
+      if (step % 8 === 4) mix.noise(t, 0.08, 0.13, seed + step, { attack: 0.002, release: 0.06 });
+      if (step % 2 === 1) mix.click(t, 0.055, 3200, 0.01, 0.25);
+      step += 1;
+    }
+    for (let t = 0; t < durationSec; t += 1.6) {
+      mix.tone({
+        startSec: t,
+        durationSec: Math.min(1.5, durationSec - t),
+        freqStart: 55.0,
+        amp: 0.08,
+        attack: 0.08,
+        release: 0.3,
+        harmonic: 0.4,
+      });
+    }
+    for (const boundary of boundaries) {
+      mix.kick(boundary, 0.38, 140, 38, 0.28);
+      mix.noise(Math.max(0, boundary - 0.12), 0.24, 0.09, seed + Math.floor(boundary * 79), {
+        sweep: true,
+        attack: 0.008,
+        release: 0.18,
+      });
+      mix.click(boundary, 0.16, 2600, 0.02, -0.2);
+    }
+  } else if (input.styleId === "explainer") {
+    // Friendly marimba plucks, UI ticks and an optimistic light pulse.
+    const pattern = [261.63, 329.63, 392.0, 329.63, 440.0, 392.0, 329.63, 293.66];
+    const step = 0.25;
+    let index = 0;
+    for (let t = 0.05; t < durationSec; t += step) {
+      if (index % 2 === 0) {
+        mix.pluck(t, pattern[(index / 2) % pattern.length], 0.045, 0.14, ((index % 4) - 1.5) * 0.18);
+      }
+      if (index % 4 === 0) mix.click(t, 0.065, 2800, 0.012, 0.16);
+      if (index % 8 === 0) mix.kick(t, 0.2, 95, 48, 0.16);
+      index += 1;
+    }
+    [130.81, 196.0].forEach((freq, i) =>
+      mix.tone({
+        startSec: 0,
+        durationSec,
+        freqStart: freq,
+        amp: 0.032 / (1 + i * 0.3),
+        attack: 0.8,
+        release: 1.0,
+        pan: (i - 0.5) * 0.24,
+        harmonic: 0.16,
+        curve: "soft",
+      }),
+    );
+    for (const boundary of boundaries) {
+      mix.click(boundary, 0.16, 2200, 0.02, -0.12);
+      mix.pluck(boundary + 0.02, 659.25, 0.07, 0.16, 0.2);
+      mix.kick(boundary, 0.22, 100, 48, 0.16);
+    }
+  } else if (input.styleId === "minimal") {
+    // Quiet sine air, felt ticks and sparse soft bells.
+    [98.0, 146.83, 196.0].forEach((freq, index) =>
+      mix.tone({
+        startSec: 0,
+        durationSec,
+        freqStart: freq,
+        amp: 0.032 / (1 + index * 0.35),
+        attack: 1.8,
+        release: 2.2,
+        pan: (index - 1) * 0.22,
+        harmonic: 0.08,
+        curve: "soft",
+      }),
+    );
+    mix.noise(0, durationSec, 0.008, seed, { attack: 1.0, release: 1.2 });
+    for (let t = 1.4; t < durationSec; t += 2.8) {
+      mix.click(t, 0.035, 1500, 0.028, 0.12);
+      mix.pluck(t + 0.02, 440.0, 0.025, 0.42, -0.16);
+    }
+    for (const boundary of boundaries) {
+      mix.click(boundary, 0.09, 1100, 0.03, 0);
+      mix.pluck(boundary + 0.05, 587.33, 0.035, 0.5, 0.18);
     }
   } else {
     // Gridlock: dry mechanical clicks, muted thump, no lush wash.

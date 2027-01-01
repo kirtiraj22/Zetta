@@ -29,6 +29,19 @@ import type {
 import { getOutputDimensions } from "@/features/studio/constants";
 import { resolveStudioPhrases } from "@/features/studio/phrases";
 import {
+  normalizeMediaAssets,
+  normalizeRecipeParams,
+  normalizeTimelinePlan,
+  PROJECT_ID_PATTERN,
+} from "@/features/editing/validation";
+import type {
+  MediaAsset,
+  RecipeParams,
+  TimelineGraphic,
+  TimelinePlan,
+  TimelineTitle,
+} from "@/features/editing/contracts";
+import {
   DEFAULT_CUT_OPTIONS,
   planCuts,
   retimePhrases,
@@ -60,6 +73,10 @@ export interface RenderPlan {
   typography: TypographySettings;
   output: OutputSettings;
   project: StudioProject;
+  /** Optional timeline cues rendered on top of the recipe overlay. */
+  titles: TimelineTitle[];
+  graphics: TimelineGraphic[];
+  intensity: number;
 }
 
 const CUT_STYLE_OVERRIDES: Record<StyleId, Partial<CutPlanOptions>> = {
@@ -68,6 +85,13 @@ const CUT_STYLE_OVERRIDES: Record<StyleId, Partial<CutPlanOptions>> = {
   layercut: { gapThresholdMs: 500, leadPadMs: 90, tailPadMs: 160 },
   afterglow: { gapThresholdMs: 760, leadPadMs: 120, tailPadMs: 220 },
   gridlock: { gapThresholdMs: 280, leadPadMs: 60, tailPadMs: 100 },
+  documentary: { gapThresholdMs: 900, leadPadMs: 150, tailPadMs: 280 },
+  newsprint: { gapThresholdMs: 380, leadPadMs: 70, tailPadMs: 120 },
+  sketchbook: { gapThresholdMs: 700, leadPadMs: 120, tailPadMs: 200 },
+  cinematic: { gapThresholdMs: 1000, leadPadMs: 160, tailPadMs: 300 },
+  retro: { gapThresholdMs: 260, leadPadMs: 50, tailPadMs: 90 },
+  explainer: { gapThresholdMs: 600, leadPadMs: 100, tailPadMs: 170 },
+  minimal: { gapThresholdMs: 850, leadPadMs: 140, tailPadMs: 240 },
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -178,9 +202,23 @@ export function coerceRenderProject(raw: unknown): StudioProject {
     }
   }
   const phraseMode: PhraseMode = source.phraseMode === "manual" ? "manual" : "auto";
+  const media: MediaAsset[] = normalizeMediaAssets(source.media);
+  const timeline = normalizeTimelinePlan(source.timeline);
+  const recipeParams = normalizeRecipeParams(source.recipeParams);
+  const id =
+    typeof source.id === "string" && PROJECT_ID_PATTERN.test(source.id) ? source.id : undefined;
+  const createdAt =
+    typeof source.createdAt === "string" && !Number.isNaN(Date.parse(source.createdAt))
+      ? source.createdAt
+      : undefined;
+  const updatedAt =
+    typeof source.updatedAt === "string" && !Number.isNaN(Date.parse(source.updatedAt))
+      ? source.updatedAt
+      : undefined;
 
   return {
     version: 1,
+    ...(id ? { id } : {}),
     name:
       typeof source.name === "string" && source.name.trim()
         ? source.name.trim().slice(0, 64)
@@ -196,6 +234,11 @@ export function coerceRenderProject(raw: unknown): StudioProject {
     phraseEdits,
     phraseMode,
     lastRender: null,
+    media,
+    ...(timeline ? { timeline } : {}),
+    ...(recipeParams ? { recipeParams } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(updatedAt ? { updatedAt } : {}),
   };
 }
 
@@ -261,6 +304,9 @@ export function compileRenderPlan({
     },
     cut: cutPlan.segments,
     phrases: finalPhrases,
+    titles: project.timeline?.titles ?? [],
+    graphics: project.timeline?.graphics ?? [],
+    recipeParams: project.recipeParams ?? null,
   };
   const specHash = createHash("sha256")
     .update(JSON.stringify(hashInput))
@@ -284,7 +330,12 @@ export function compileRenderPlan({
     typography: project.typography,
     output: project.output,
     project,
+    titles: project.timeline?.titles ?? [],
+    graphics: project.timeline?.graphics ?? [],
+    intensity: Math.min(1.5, Math.max(0.5, project.recipeParams?.intensity ?? 1)),
   };
 }
+
+export type { MediaAsset, RecipeParams, TimelineGraphic, TimelinePlan, TimelineTitle };
 
 export type { StyleRecipe };
