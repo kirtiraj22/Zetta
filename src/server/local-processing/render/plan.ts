@@ -29,6 +29,7 @@ import type {
 import { getOutputDimensions } from "@/features/studio/constants";
 import { resolveStudioPhrases } from "@/features/studio/phrases";
 import {
+  normalizeAutoReelConfig,
   normalizeMediaAssets,
   normalizeRecipeParams,
   normalizeTimelinePlan,
@@ -205,6 +206,7 @@ export function coerceRenderProject(raw: unknown): StudioProject {
   const media: MediaAsset[] = normalizeMediaAssets(source.media);
   const timeline = normalizeTimelinePlan(source.timeline);
   const recipeParams = normalizeRecipeParams(source.recipeParams);
+  const autoReel = normalizeAutoReelConfig(source.autoReel);
   const id =
     typeof source.id === "string" && PROJECT_ID_PATTERN.test(source.id) ? source.id : undefined;
   const createdAt =
@@ -237,6 +239,7 @@ export function coerceRenderProject(raw: unknown): StudioProject {
     media,
     ...(timeline ? { timeline } : {}),
     ...(recipeParams ? { recipeParams } : {}),
+    ...(autoReel ? { autoReel } : {}),
     ...(createdAt ? { createdAt } : {}),
     ...(updatedAt ? { updatedAt } : {}),
   };

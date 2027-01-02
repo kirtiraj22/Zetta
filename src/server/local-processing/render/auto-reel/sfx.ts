@@ -99,7 +99,6 @@ function addNoiseSweep(
   let bandR = 0;
   for (let i = 0; i < total; i += 1) {
     const t = i / total;
-    const timeMs = t * durationMs;
     const freq = options.f0 + (options.f1 - options.f0) * (options.shape === "rise" ? t * t * (3 - 2 * t) : t);
     const f = Math.min(0.95, 2 * Math.sin((Math.PI * Math.min(freq, 7000)) / sr));
     const nL = noiseL();
@@ -340,7 +339,7 @@ function addCue(buffer: StereoBuffer, cue: AutoReelCue): void {
   }
 }
 
-function addAmbientBed(buffer: StereoBuffer, durationMs: number): void {
+function addAmbientBed(buffer: StereoBuffer): void {
   const sr = buffer.sampleRate;
   const total = buffer.left.length;
   const fadeSamples = Math.round((sr * 0.7));
@@ -417,7 +416,7 @@ export async function synthesizeAutoReelSfx(input: {
   };
   const bedIncluded = plan.soundMode === "sound-design";
   if (bedIncluded) {
-    addAmbientBed(buffer, plan.durationMs);
+    addAmbientBed(buffer);
   }
   for (const cue of plan.cues) {
     addCue(buffer, cue);

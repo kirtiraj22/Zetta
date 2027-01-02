@@ -12,6 +12,7 @@ import type { RenderStreamEvent } from "@/features/rendering/contracts";
 import type { RenderRecord } from "@/features/studio/types";
 import { getRenderFilePath } from "@/server/local-processing/render/library";
 import { RenderEngineError } from "@/server/local-processing/render/engine";
+import { AutoReelRenderError } from "@/server/local-processing/render/auto-reel/engine";
 import { EditingServiceError } from "./errors";
 import { requireFfmpegPath, runWorkspaceProjectRender } from "./render-service";
 
@@ -179,14 +180,18 @@ export class RenderJobManager {
       } catch (error) {
         if (
           controller.signal.aborted ||
-          (error instanceof RenderEngineError && error.code === "cancelled")
+          ((error instanceof RenderEngineError || error instanceof AutoReelRenderError) &&
+            error.code === "cancelled")
         ) {
           job.snapshot.status = "cancelled";
           job.snapshot.message = "Render cancelled.";
           job.snapshot.error = null;
         } else {
           job.snapshot.status = "failed";
-          const code = error instanceof RenderEngineError ? error.code : "render-failed";
+          const code =
+            error instanceof RenderEngineError || error instanceof AutoReelRenderError
+              ? error.code
+              : "render-failed";
           const message = error instanceof Error ? error.message : "The local render failed.";
           job.snapshot.error = { code, message };
           job.snapshot.message = message;

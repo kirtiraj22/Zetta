@@ -179,6 +179,14 @@ const timelinePatchSchema = z.object({
   soundBed: z.boolean().optional(),
 });
 
+const autoReelSchema = z.object({
+  enabled: z.boolean().optional(),
+  brief: z.string().max(600).optional(),
+  mainMediaId: z.string().max(64).optional(),
+  musicMediaId: z.string().max(64).optional(),
+  supportingMediaIds: z.array(z.string().max(64)).max(24).optional(),
+});
+
 const editingPlanSchema = z.object({
   recipe: recipeSchema.optional(),
   recipeParams: recipeParamsSchema.optional(),
@@ -193,6 +201,7 @@ const editingPlanSchema = z.object({
   titles: z.array(titleSchema).max(MAX_TITLES).optional(),
   graphics: z.array(graphicSchema).max(MAX_GRAPHICS).optional(),
   soundBed: z.boolean().optional(),
+  autoReel: autoReelSchema.optional(),
 });
 
 const transcriptSchema = z.object({
@@ -873,9 +882,10 @@ export function createZettaEditingMcpServer(
         output: outputPatchSchema.optional(),
         recipeParams: recipeParamsSchema.optional(),
         phraseMode: z.enum(["auto", "manual"]).optional(),
+        autoReel: autoReelSchema.optional(),
       }),
     },
-    async ({ projectId, name, script, palette, typography, output, recipeParams, phraseMode }) =>
+    async ({ projectId, name, script, palette, typography, output, recipeParams, phraseMode, autoReel }) =>
       handle(async () => {
         const plan: EditingPlan = {
           ...(script !== undefined ? { script } : {}),
@@ -883,6 +893,7 @@ export function createZettaEditingMcpServer(
           ...(typography ? { typography: typography as never } : {}),
           ...(output ? { output } : {}),
           ...(recipeParams ? { recipeParams } : {}),
+          ...(autoReel ? { autoReel } : {}),
         };
         const project = await updateProject(projectId, {
           ...(name !== undefined ? { name } : {}),
@@ -969,7 +980,7 @@ export function createZettaEditingMcpServer(
     {
       title: "Apply an editing plan",
       description:
-        "Apply and save a structured partial editing plan: recipe + parameters, palette/typography/output, script, ordered media segments with trim ranges and transitions, captions, titles, graphics, audio layers and sound-bed toggle. Rejects plans that fail shared validation.",
+        "Apply and save a structured partial editing plan: recipe + parameters, palette/typography/output, script, ordered media segments with trim ranges and transitions, captions, titles, graphics, audio layers, sound-bed toggle and optional Auto Reel config (enabled, brief, mainMediaId, musicMediaId, supportingMediaIds). Rejects plans that fail shared validation.",
       inputSchema: z.object({
         projectId: projectIdSchema,
         plan: editingPlanSchema,
@@ -1083,7 +1094,7 @@ export function createZettaEditingMcpServer(
     {
       title: "Start local render",
       description:
-        "Start a real asynchronous local FFmpeg render of a stored project. Returns a job id immediately; poll render_status or call render_wait/render_get.",
+        "Start a real asynchronous local FFmpeg render of a stored project (the shared Auto Reel engine runs when project.autoReel.enabled is true, otherwise the timeline composition engine). Returns a job id immediately; poll render_status or call render_wait/render_get.",
       inputSchema: z.object({ projectId: projectIdSchema }),
     },
     async ({ projectId }) => handle(() => jobs.startRender(projectId)),

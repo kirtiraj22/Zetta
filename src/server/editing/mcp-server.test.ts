@@ -456,6 +456,98 @@ describe("Zetta MCP server over the official SDK client", () => {
     expect(deleted.result.isError).toBeFalsy();
   }, 30_000);
 
+  it("applies shared Auto Reel config through existing plan/project tools and validates media references", async () => {
+    const created = await callTool("project_create", {
+      name: "MCP Auto Reel config",
+      recipe: "billboard",
+      mediaPaths: ["clip.mp4", "still.jpg", "music.wav"],
+    });
+    expect(created.result.isError).toBeFalsy();
+    const projectId = (created.json.project as { id: string }).id;
+
+    const autoReelPlan = {
+      autoReel: {
+        enabled: true,
+        brief: "Cool midnight data story",
+        mainMediaId: "m-1",
+        musicMediaId: "m-3",
+        supportingMediaIds: ["m-2"],
+      },
+    };
+    const dryRun = await callTool("plan_validate", { projectId, plan: autoReelPlan });
+    expect(dryRun.result.isError).toBeFalsy();
+    expect(dryRun.json.valid).toBe(true);
+
+    const invalidDryRun = await callTool("plan_validate", {
+      projectId,
+      plan: {
+        autoReel: {
+          enabled: true,
+          mainMediaId: "m-2",
+          musicMediaId: "m-1",
+          supportingMediaIds: ["m-3", "m-missing"],
+        },
+      },
+    });
+    expect(invalidDryRun.result.isError).toBeFalsy();
+    expect(invalidDryRun.json.valid).toBe(false);
+    const issueCodes = (invalidDryRun.json.issues as Array<{ code: string }>).map(
+      (issue) => issue.code,
+    );
+    for (const expected of [
+      "invalid-auto-reel-main",
+      "invalid-auto-reel-music",
+      "invalid-auto-reel-supporting",
+      "unknown-media",
+    ]) {
+      expect(issueCodes, expected).toContain(expected);
+    }
+
+    const applied = await callTool("plan_apply", { projectId, plan: autoReelPlan });
+    expect(applied.result.isError).toBeFalsy();
+    expect((applied.json.project as { autoReel: unknown }).autoReel).toEqual({
+      enabled: true,
+      brief: "Cool midnight data story",
+      mainMediaId: "m-1",
+      musicMediaId: "m-3",
+      supportingMediaIds: ["m-2"],
+    });
+
+    const updated = await callTool("project_update", {
+      projectId,
+      autoReel: { brief: "Calmer editorial proof" },
+    });
+    expect(updated.result.isError).toBeFalsy();
+    expect((updated.json.project as { autoReel: unknown }).autoReel).toEqual({
+      enabled: true,
+      brief: "Calmer editorial proof",
+      mainMediaId: "m-1",
+      musicMediaId: "m-3",
+      supportingMediaIds: ["m-2"],
+    });
+
+    const rejected = await callTool("project_update", {
+      projectId,
+      autoReel: { musicMediaId: "m-1" },
+    });
+    expect(rejected.result.isError).toBe(true);
+    expect((rejected.json.error as { code: string }).code).toBe("invalid-plan");
+
+    const disabled = await callTool("project_update", {
+      projectId,
+      autoReel: { enabled: false },
+    });
+    expect(disabled.result.isError).toBeFalsy();
+    expect((disabled.json.project as { autoReel: unknown }).autoReel).toMatchObject({
+      enabled: false,
+      mainMediaId: "m-1",
+      musicMediaId: "m-3",
+      supportingMediaIds: ["m-2"],
+    });
+    const deleted = await callTool("project_delete", { projectId });
+    expect(deleted.result.isError).toBeFalsy();
+  });
+
   it("rejects invalid arguments and unsafe workspace escapes over MCP", async () => {
     const badTool = await client.callTool({ name: "does_not_exist", arguments: {} });
     expect(badTool.isError).toBe(true);
