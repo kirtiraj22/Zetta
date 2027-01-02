@@ -416,7 +416,7 @@ export interface AutoReelProjectConfig {
   brief?: string;
   musicMediaId?: string;
   supportingMediaIds?: string[];
-  /** Optional pre-generated/attached transcript source file name. */
+  /** Optional explicit talking-head video asset id; otherwise the first video is used. */
   mainMediaId?: string;
 }
 

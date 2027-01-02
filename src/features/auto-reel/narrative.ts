@@ -881,7 +881,6 @@ export function sourceTrimsForOutputRange(
   outputEndMs: number,
   ranges: readonly AutoReelSpeechRange[],
   sourceDurationMs: number,
-  trailingFreezeMs = 0,
 ): { sourceStartMs: number; sourceEndMs: number }[] {
   const trims: { sourceStartMs: number; sourceEndMs: number }[] = [];
   for (const range of ranges) {

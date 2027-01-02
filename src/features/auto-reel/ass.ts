@@ -18,7 +18,6 @@ import type {
   AutoReelScene,
   AutoReelShot,
   AutoReelTheme,
-  AutoReelTimedLine,
   AutoReelTransition,
   AutoReelVisual,
 } from "./contracts";
@@ -279,7 +278,7 @@ class AssDoc {
     const tags: string[] = [];
     tags.push(`\\an${options.align ?? 7}`);
     let fadeIn = options.fadeIn ?? 0;
-    let fadeOut = options.fadeOut ?? 0;
+    const fadeOut = options.fadeOut ?? 0;
     let useMove = false;
     if (enter?.type === "rise" || enter?.type === "slideLeft" || enter?.type === "slideRight") {
       const dur = Math.min(duration, enter.durationMs ?? 360);
@@ -395,22 +394,6 @@ class AssDoc {
       "",
     ];
     return `${header.join("\n")}${this.events.join("\n")}\n`;
-  }
-}
-
-function colorKey(theme: AutoReelTheme, key: AutoReelTimedLine["color"] | undefined): string {
-  switch (key) {
-    case "paper":
-      return theme.paper;
-    case "accent":
-      return theme.accent;
-    case "accent2":
-      return theme.accent2;
-    case "accent3":
-      return theme.accent3;
-    case "ink":
-    default:
-      return theme.ink;
   }
 }
 
