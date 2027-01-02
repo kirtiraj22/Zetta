@@ -6,6 +6,7 @@
  */
 
 import type { StudioProject, StyleId } from "@/features/studio/types";
+import type { AutoReelProjectConfig } from "@/features/auto-reel/contracts";
 import { getStyleDefaults, isStyleId } from "@/features/styles/catalog";
 import type {
   EditingPlan,
@@ -359,6 +360,42 @@ export function normalizeRecipeParams(raw: unknown): RecipeParams | undefined {
   return { intensity: Math.round(intensity * 100) / 100 };
 }
 
+export function normalizeAutoReelConfig(
+  raw: unknown,
+  existing?: AutoReelProjectConfig,
+): AutoReelProjectConfig | undefined {
+  if (!isRecord(raw)) return existing;
+  const next: AutoReelProjectConfig = { ...(existing ?? { enabled: false }) };
+  if (typeof raw.enabled === "boolean") next.enabled = raw.enabled;
+  if ("brief" in raw) {
+    const brief = cleanText(raw.brief, 600);
+    if (brief) next.brief = brief;
+    else delete next.brief;
+  }
+  for (const key of ["mainMediaId", "musicMediaId"] as const) {
+    if (!(key in raw)) continue;
+    const value = raw[key];
+    if (typeof value === "string" && isValidMediaId(value.trim())) next[key] = value.trim();
+    else delete next[key];
+  }
+  if ("supportingMediaIds" in raw) {
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    if (Array.isArray(raw.supportingMediaIds)) {
+      for (const item of raw.supportingMediaIds.slice(0, 24)) {
+        if (typeof item !== "string") continue;
+        const id = item.trim();
+        if (!isValidMediaId(id) || seen.has(id)) continue;
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    if (ids.length > 0) next.supportingMediaIds = ids;
+    else delete next.supportingMediaIds;
+  }
+  return next;
+}
+
 function issue(
   issues: ValidationIssue[],
   path: string,
@@ -518,6 +555,42 @@ export function validateProject(
       );
     }
   });
+
+  const autoReel = project.autoReel;
+  if (autoReel) {
+    if (autoReel.enabled && !autoReel.mainMediaId && !assets.some((asset) => asset.kind === "video")) {
+      issue(
+        issues,
+        "autoReel.mainMediaId",
+        "no-auto-reel-source",
+        "Auto Reel needs a talking-head video asset before it can render.",
+      );
+    }
+    if (autoReel.mainMediaId) {
+      const main = map.get(autoReel.mainMediaId);
+      if (!main) {
+        issue(issues, "autoReel.mainMediaId", "unknown-media", `Auto Reel main media "${autoReel.mainMediaId}" does not exist.`);
+      } else if (main.kind !== "video") {
+        issue(issues, "autoReel.mainMediaId", "invalid-auto-reel-main", "Auto Reel needs a video as its main talking-head source.");
+      }
+    }
+    if (autoReel.musicMediaId) {
+      const music = map.get(autoReel.musicMediaId);
+      if (!music) {
+        issue(issues, "autoReel.musicMediaId", "unknown-media", `Auto Reel music "${autoReel.musicMediaId}" does not exist.`);
+      } else if (music.kind !== "audio") {
+        issue(issues, "autoReel.musicMediaId", "invalid-auto-reel-music", "Auto Reel music must reference an audio asset.");
+      }
+    }
+    (autoReel.supportingMediaIds ?? []).forEach((id, index) => {
+      const asset = map.get(id);
+      if (!asset) {
+        issue(issues, `autoReel.supportingMediaIds[${index}]`, "unknown-media", `Auto Reel supporting media "${id}" does not exist.`);
+      } else if (asset.kind === "audio") {
+        issue(issues, `autoReel.supportingMediaIds[${index}]`, "invalid-auto-reel-supporting", "Supporting Auto Reel media must be video or image assets.");
+      }
+    });
+  }
 
   const timeline = project.timeline ?? null;
   const knownDurations: Record<string, number> = { ...(options.mediaDurations ?? {}) };
@@ -746,6 +819,10 @@ export function applyEditingPlan(project: StudioProject, rawPlan: EditingPlan): 
   }
   if (typeof plan.script === "string") {
     next.script = plan.script.replace(/\r\n?/g, "\n").slice(0, 1200);
+  }
+  if (isRecord(plan.autoReel)) {
+    const autoReel = normalizeAutoReelConfig(plan.autoReel, next.autoReel);
+    if (autoReel) next.autoReel = autoReel;
   }
 
   // If a project only has media and no explicit timeline yet, partial

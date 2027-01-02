@@ -15,6 +15,7 @@ import type {
   TypographySettings,
 } from "@/features/studio/types";
 import type { Transcript } from "@/features/rendering/contracts";
+import type { AutoReelProjectConfig } from "@/features/auto-reel/contracts";
 
 export type MediaKind = "video" | "image" | "audio";
 
@@ -138,6 +139,8 @@ export interface EditingPlan {
   titles?: TimelineTitle[];
   graphics?: TimelineGraphic[];
   soundBed?: boolean;
+  /** Optional shared Auto Reel configuration. When enabled, Studio/MCP renders use the Auto Reel engine. */
+  autoReel?: Partial<AutoReelProjectConfig>;
 }
 
 export interface ValidationIssue {
@@ -183,6 +186,7 @@ export interface EditableProject {
   media?: MediaAsset[];
   timeline?: TimelinePlan | null;
   recipeParams?: RecipeParams;
+  autoReel?: AutoReelProjectConfig;
   createdAt?: string;
   updatedAt?: string;
 }

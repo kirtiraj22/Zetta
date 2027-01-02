@@ -5,6 +5,7 @@ import {
   estimateTimelineDuration,
   getEffectiveTimeline,
   isSafeRelativeMediaPath,
+  normalizeAutoReelConfig,
   normalizeMediaAssets,
   normalizeTimelinePlan,
   validateProject,
@@ -229,6 +230,131 @@ describe("effective timeline and validation", () => {
     expect(
       estimateTimelineDuration(timeline, new Map(MEDIA.map((asset) => [asset.id, asset])), { "m-video": 5000 }).durationMs,
     ).toBe(2400);
+  });
+});
+
+describe("shared Auto Reel project config", () => {
+  it("normalizes partial config updates, ids, briefs and supporting media", () => {
+    expect(normalizeAutoReelConfig(undefined)).toBeUndefined();
+    expect(normalizeAutoReelConfig({ enabled: true })).toEqual({ enabled: true });
+
+    const created = normalizeAutoReelConfig({
+      enabled: true,
+      brief: "  warm   editorial story \n with proof  ",
+      mainMediaId: " m-video ",
+      musicMediaId: "m-audio",
+      supportingMediaIds: ["m-image", "m-image", "bad id", " m-video ", 42],
+    });
+    expect(created).toEqual({
+      enabled: true,
+      brief: "warm editorial story with proof",
+      mainMediaId: "m-video",
+      musicMediaId: "m-audio",
+      supportingMediaIds: ["m-image", "m-video"],
+    });
+
+    const merged = normalizeAutoReelConfig({ brief: "Tighter cut" }, created);
+    expect(merged).toEqual({ ...created, brief: "Tighter cut" });
+
+    const cleared = normalizeAutoReelConfig(
+      { brief: "", musicMediaId: "", supportingMediaIds: [] },
+      merged,
+    );
+    expect(cleared).toEqual({ enabled: true, mainMediaId: "m-video" });
+  });
+
+  it("validates Auto Reel source, music and supporting media references", () => {
+    const valid = project({
+      media: MEDIA,
+      autoReel: {
+        enabled: true,
+        mainMediaId: "m-video",
+        musicMediaId: "m-audio",
+        supportingMediaIds: ["m-image"],
+        brief: "Lead with the result",
+      },
+    });
+    expect(validateProject(valid, { requireMediaPaths: true, requireRenderable: true }).valid).toBe(
+      true,
+    );
+
+    const invalid = project({
+      media: MEDIA,
+      autoReel: {
+        enabled: true,
+        mainMediaId: "m-image",
+        musicMediaId: "m-video",
+        supportingMediaIds: ["m-audio", "m-missing"],
+      },
+    });
+    const invalidResult = validateProject(invalid);
+    const invalidCodes = invalidResult.issues.map((issue) => issue.code);
+    for (const expected of [
+      "invalid-auto-reel-main",
+      "invalid-auto-reel-music",
+      "invalid-auto-reel-supporting",
+      "unknown-media",
+    ]) {
+      expect(invalidCodes, expected).toContain(expected);
+    }
+
+    const noVideo = project({
+      media: [MEDIA[1], MEDIA[2]],
+      autoReel: { enabled: true },
+    });
+    expect(validateProject(noVideo).issues.map((issue) => issue.code)).toContain(
+      "no-auto-reel-source",
+    );
+    expect(
+      validateProject(project({ media: [], autoReel: { enabled: false } }), {
+        requireRenderable: true,
+      }).issues.map((issue) => issue.code),
+    ).not.toContain("no-auto-reel-source");
+  });
+
+  it("merges partial autoReel updates through applyEditingPlan without losing prior settings", () => {
+    const base = project({
+      media: MEDIA,
+      autoReel: {
+        enabled: true,
+        mainMediaId: "m-video",
+        musicMediaId: "m-audio",
+        brief: "Old direction",
+      },
+    });
+    const next = applyEditingPlan(base, {
+      autoReel: {
+        brief: "New direction",
+        supportingMediaIds: ["m-image"],
+      },
+    });
+    expect(next).not.toBe(base);
+    expect(base.autoReel).toEqual({
+      enabled: true,
+      mainMediaId: "m-video",
+      musicMediaId: "m-audio",
+      brief: "Old direction",
+    });
+    expect(next.autoReel).toEqual({
+      enabled: true,
+      mainMediaId: "m-video",
+      musicMediaId: "m-audio",
+      brief: "New direction",
+      supportingMediaIds: ["m-image"],
+    });
+    expect(validateProject(next, { requireMediaPaths: true, requireRenderable: true }).valid).toBe(
+      true,
+    );
+
+    const disabled = applyEditingPlan(next, {
+      autoReel: { enabled: false, musicMediaId: "" },
+    });
+    expect(disabled.autoReel).toEqual({
+      enabled: false,
+      mainMediaId: "m-video",
+      brief: "New direction",
+      supportingMediaIds: ["m-image"],
+    });
   });
 });
 
