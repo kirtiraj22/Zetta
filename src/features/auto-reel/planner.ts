@@ -13,12 +13,9 @@ import {
   AUTO_REEL_HEIGHT,
   AUTO_REEL_WIDTH,
   type AutoReelAct,
-  type AutoReelBackdropSpec,
   type AutoReelBeatMap,
   type AutoReelCaptionChunk,
   type AutoReelCue,
-  type AutoReelEntities,
-  type AutoReelInspectionReport,
   type AutoReelMusicInfo,
   type AutoReelPlan,
   type AutoReelScene,
@@ -28,7 +25,6 @@ import {
   type AutoReelTimedLine,
   type AutoReelTransition,
   type AutoReelTransitionKind,
-  type AutoReelVisual,
   type AutoReelWord,
 } from "./contracts";
 import { EMPTY_BEAT_MAP, nearestBeatMs } from "./beat-detect";
@@ -36,7 +32,6 @@ import {
   buildSpeechTimeline,
   planNarrative,
   readNarrativeTranscript,
-  type NarrativeSentence,
   type SpeechBuildResult,
 } from "./narrative";
 
@@ -388,7 +383,6 @@ export function buildAutoReelPlan(input: BuildAutoReelPlanInput): AutoReelPlan {
       .filter(Boolean)
       .join(" ");
     const isLastScene = timing.outputEndMs >= speech.sceneTiming[speech.sceneTiming.length - 1].outputEndMs;
-    const visualEndWithoutOutro = timing.outputEndMs;
     const visualEnd = isLastScene ? speech.durationMs : timing.outputEndMs;
     const sceneId = `scene-${group.act}`;
     const sceneShots: AutoReelShot[] = [];
@@ -553,7 +547,8 @@ export function buildAutoReelPlan(input: BuildAutoReelPlanInput): AutoReelPlan {
       const proofSentence = narrative.sentences[groupSentenceIndexes[0]];
       const proofText = proofSentence?.text ?? narration;
       const metric = entities.metric;
-      const speakerEndTarget = metric
+      const proofWindowMs = timing.outputEndMs - timing.outputStartMs;
+      const speakerEndTarget = metric && proofWindowMs >= 2400
         ? (() => {
             const metricToken = String(metric.value);
             const found = findWordTime(ctx.words, [metricToken, `${metricToken}${metric.suffix.replace(/\s+/g, "")}`], {
@@ -561,7 +556,7 @@ export function buildAutoReelPlan(input: BuildAutoReelPlanInput): AutoReelPlan {
               toMs: timing.outputEndMs,
             });
             const target = (found ?? timing.outputStartMs + 1900) - 220;
-            return Math.max(timing.outputStartMs + 850, Math.min(timing.outputEndMs - 1700, target));
+            return Math.max(timing.outputStartMs + 850, Math.min(timing.outputEndMs - 1200, target));
           })()
         : null;
       const speakerWindow = {
@@ -643,7 +638,11 @@ export function buildAutoReelPlan(input: BuildAutoReelPlanInput): AutoReelPlan {
       const lastSentence = narrative.sentences[lastSentenceIndex];
       const finalWords = ctx.words.filter((word) => word.sentenceIndex === lastSentenceIndex);
       const finalStart = finalWords[0]?.startMs ?? Math.round(timing.outputStartMs + (visualEnd - timing.outputStartMs) * 0.45);
-      const splitTarget = Math.max(timing.outputStartMs + 1500, Math.min(visualEnd - 1800, finalStart - 240));
+      const payoffWindowMs = visualEnd - timing.outputStartMs;
+      const canSplitPayoff = payoffWindowMs >= 3300;
+      const splitTarget = canSplitPayoff
+        ? Math.max(timing.outputStartMs + 1500, Math.min(visualEnd - 1800, finalStart - 240))
+        : timing.outputStartMs;
       const quoteSentenceIndexes = sentenceIndexes.length > 1 ? sentenceIndexes.slice(0, -1) : sentenceIndexes;
       const quoteSentence = quoteSentenceIndexes
         .map((index) => narrative.sentences[index]?.text ?? "")
@@ -659,7 +658,7 @@ export function buildAutoReelPlan(input: BuildAutoReelPlanInput): AutoReelPlan {
         return "IN THEIR WORDS";
       })();
       const cardRect = { x: 72, y: 748, w: 342, h: 608 };
-      sceneShots.push({
+      if (canSplitPayoff) sceneShots.push({
         id: makeShotId(),
         sceneId,
         kind: "speaker-card",

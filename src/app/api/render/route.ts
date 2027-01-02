@@ -19,6 +19,7 @@ import {
   RenderEngineError,
   runLocalRender,
 } from "@/server/local-processing/render/engine";
+import { AutoReelRenderError } from "@/server/local-processing/render/auto-reel/engine";
 import { coerceRenderProject } from "@/server/local-processing/render/plan";
 import { EditingServiceError } from "@/server/editing/errors";
 import {
@@ -186,6 +187,7 @@ export async function POST(request: Request) {
   const hasExplicitTimeline = Boolean(project.timeline);
   const hasNonLegacyMedia = media.length > 1 || media.some((asset) => asset.kind !== "video");
   const compositionRequested =
+    Boolean(project.autoReel?.enabled) ||
     keyedFiles.size > 0 ||
     looseFiles.length > 0 ||
     hasExplicitTimeline ||
@@ -329,6 +331,7 @@ export async function POST(request: Request) {
       } catch (error) {
         if (
           error instanceof RenderEngineError ||
+          error instanceof AutoReelRenderError ||
           error instanceof EditingServiceError
         ) {
           emit(renderErrorEvent(error));

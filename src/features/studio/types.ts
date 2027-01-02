@@ -9,6 +9,7 @@
 
 import type { Transcript } from "@/features/rendering/contracts";
 import type { MediaAsset, RecipeParams, TimelinePlan } from "@/features/editing/contracts";
+import type { AutoReelProjectConfig, AutoReelSummary } from "@/features/auto-reel/contracts";
 
 export type StyleId =
   | "billboard"
@@ -105,6 +106,8 @@ export interface RenderRecord {
   specHash: string;
   sourceName: string;
   projectName: string;
+  /** Present when the render came from the shared Auto Reel engine. */
+  autoReel?: AutoReelSummary;
 }
 
 export interface StudioProject {
@@ -139,6 +142,8 @@ export interface StudioProject {
   timeline?: TimelinePlan | null;
   /** Optional per-project recipe controls, e.g. camera/sound intensity. */
   recipeParams?: RecipeParams;
+  /** Optional shared Auto Reel configuration (Studio/MCP render dispatch). */
+  autoReel?: AutoReelProjectConfig;
   createdAt?: string;
   updatedAt?: string;
 }

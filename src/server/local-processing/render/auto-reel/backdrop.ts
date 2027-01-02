@@ -150,7 +150,7 @@ function baseColorFor(variant: AutoReelBackdropVariant, theme: AutoReelTheme): R
   }
 }
 
-function isDark(variant: AutoReelBackdropVariant, theme: AutoReelTheme): boolean {
+function isDark(variant: AutoReelBackdropVariant): boolean {
   if (variant === "ink" || variant === "ink-grid") return true;
   return false;
 }
@@ -174,7 +174,7 @@ export function renderBackdropPng(
   height = 1920,
 ): Buffer {
   const base = baseColorFor(spec.variant, theme);
-  const dark = isDark(spec.variant, theme);
+  const dark = isDark(spec.variant);
   const grid = spec.grid || spec.variant === "ink-grid" || spec.variant === "paper-grid";
   const dots = Boolean(spec.dots);
   const glowColor = spec.glow ? parseHex(spec.glow.color) : null;

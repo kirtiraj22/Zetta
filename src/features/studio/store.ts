@@ -19,10 +19,12 @@ import type {
 import {
   estimateTimelineDuration,
   getEffectiveTimeline,
+  normalizeAutoReelConfig,
   normalizeMediaAssets,
   normalizeRecipeParams,
   normalizeTimelinePlan,
 } from "@/features/editing/validation";
+import type { AutoReelProjectConfig, AutoReelSummary } from "@/features/auto-reel/contracts";
 import {
   MAX_CAPTION_CHARS,
   MAX_EMPHASIS_WORDS,
@@ -248,6 +250,12 @@ export function normalizeRenderRecord(raw: unknown): RenderRecord | null {
     const value = raw[key];
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
   }
+  const autoReel =
+    isRecord(raw.autoReel) &&
+    raw.autoReel.engine === "auto-reel" &&
+    isRecord(raw.autoReel.inspection)
+      ? (raw.autoReel as unknown as AutoReelSummary)
+      : null;
   return {
     id: raw.id,
     fileName: raw.fileName.slice(0, 200),
@@ -270,6 +278,7 @@ export function normalizeRenderRecord(raw: unknown): RenderRecord | null {
       typeof raw.projectName === "string" && raw.projectName.trim()
         ? raw.projectName.trim().slice(0, 64)
         : "Untitled short",
+    ...(autoReel ? { autoReel } : {}),
   };
 }
 
@@ -344,6 +353,7 @@ export function normalizeProject(raw: unknown): StudioProject {
   const timeline = normalizeTimelinePlan(raw.timeline) ?? null;
   const recipeParams =
     normalizeRecipeParams(raw.recipeParams) ?? { ...(base.recipeParams ?? { intensity: 1 }) };
+  const autoReel = normalizeAutoReelConfig(raw.autoReel);
 
   return {
     version: 1,
@@ -362,6 +372,7 @@ export function normalizeProject(raw: unknown): StudioProject {
     media,
     timeline,
     recipeParams,
+    ...(autoReel ? { autoReel } : {}),
   };
 }
 
@@ -845,6 +856,16 @@ export function useStudioProject() {
     });
   }, []);
 
+  const setAutoReelConfig = useCallback((patch: Partial<AutoReelProjectConfig>) => {
+    updateProject((current) => {
+      const autoReel = normalizeAutoReelConfig(
+        { ...(current.autoReel ?? { enabled: false }), ...patch },
+        current.autoReel,
+      );
+      return autoReel ? { ...current, autoReel } : current;
+    });
+  }, []);
+
   const resetProject = useCallback(() => {
     cachedProject = {
       ...DEFAULT_PROJECT,
@@ -897,5 +918,6 @@ export function useStudioProject() {
     updateAudioLayer,
     removeAudioLayer,
     updateRecipeParams,
+    setAutoReelConfig,
   };
 }

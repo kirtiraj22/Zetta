@@ -6,6 +6,7 @@
 
 import path from "node:path";
 import type { MediaAsset } from "@/features/editing/contracts";
+import type { StudioProject } from "@/features/studio/types";
 import type { RenderStreamEvent } from "@/features/rendering/contracts";
 import {
   getEffectiveTimeline,
@@ -18,6 +19,11 @@ import {
   runLocalCompositionRender,
   type RenderMediaInput,
 } from "@/server/local-processing/render/engine";
+import {
+  AutoReelRenderError,
+  runAutoReelRender,
+  type AutoReelSupportingInput,
+} from "@/server/local-processing/render/auto-reel/engine";
 import { coerceRenderProject } from "@/server/local-processing/render/plan";
 import { EditingServiceError } from "./errors";
 import { resolveMediaPath } from "./media";
@@ -46,6 +52,208 @@ function validationSummary(issues: { path: string; message: string; severity: st
     .join(" ");
 }
 
+function autoReelMainAsset(project: StudioProject): MediaAsset {
+  const assets = project.media ?? [];
+  const requested = project.autoReel?.mainMediaId;
+  const asset = requested
+    ? assets.find((item) => item.id === requested)
+    : assets.find((item) => item.kind === "video");
+  if (!asset) {
+    throw new EditingServiceError(
+      "invalid-project",
+      requested
+        ? `Auto Reel main media "${requested}" was not found in the project.`
+        : "Auto Reel needs a video asset as its main source.",
+    );
+  }
+  if (asset.kind !== "video") {
+    throw new EditingServiceError("invalid-project", "Auto Reel main media must be a video asset.");
+  }
+  return asset;
+}
+
+function autoReelMusicAsset(project: StudioProject): MediaAsset | undefined {
+  const id = project.autoReel?.musicMediaId;
+  if (!id) return undefined;
+  const asset = (project.media ?? []).find((item) => item.id === id);
+  if (!asset) {
+    throw new EditingServiceError("invalid-project", `Auto Reel music media "${id}" was not found in the project.`);
+  }
+  if (asset.kind !== "audio") {
+    throw new EditingServiceError("invalid-project", "Auto Reel music media must be an audio asset.");
+  }
+  return asset;
+}
+
+function autoReelSupportingAssets(project: StudioProject, main: MediaAsset): MediaAsset[] {
+  const all = project.media ?? [];
+  const configured = project.autoReel?.supportingMediaIds;
+  const ids = configured ?? all.filter((item) => item.kind !== "audio" && item.id !== main.id).map((item) => item.id);
+  const seen = new Set<string>();
+  const result: MediaAsset[] = [];
+  for (const id of ids) {
+    if (id === main.id || seen.has(id)) continue;
+    const asset = all.find((item) => item.id === id);
+    if (!asset) {
+      throw new EditingServiceError("invalid-project", `Auto Reel supporting media "${id}" was not found in the project.`);
+    }
+    if (asset.kind === "audio") {
+      throw new EditingServiceError("invalid-project", "Auto Reel supporting media must be video or image assets.");
+    }
+    seen.add(id);
+    result.push(asset);
+  }
+  return result;
+}
+
+async function resolveWorkspaceAsset(asset: MediaAsset, roots: readonly string[]) {
+  if (!asset.path) {
+    throw new EditingServiceError(
+      "invalid-project",
+      `Media "${asset.fileName}" is missing a workspace-relative path.`,
+    );
+  }
+  try {
+    return await resolveMediaPath(asset.path, roots);
+  } catch (error) {
+    if (error instanceof EditingServiceError) throw error;
+    throw new EditingServiceError(
+      "invalid-project",
+      `Could not resolve media "${asset.fileName}" in the configured workspace.`,
+    );
+  }
+}
+
+async function runWorkspaceAutoReelRender({
+  project,
+  projectId,
+  roots,
+  ffmpegPath,
+  fontsDir,
+  signal,
+  emit,
+}: {
+  project: StudioProject;
+  projectId: string;
+  roots: readonly string[];
+  ffmpegPath?: string;
+  fontsDir?: string;
+  signal: AbortSignal;
+  emit: (event: RenderStreamEvent) => void;
+}): Promise<RenderRecord> {
+  const main = autoReelMainAsset(project);
+  const music = autoReelMusicAsset(project);
+  const supportingAssets = autoReelSupportingAssets(project, main);
+  const resolvedMain = await resolveWorkspaceAsset(main, roots);
+  if (resolvedMain.kind !== "video") {
+    throw new EditingServiceError("invalid-project", "Auto Reel main workspace media must be a video file.");
+  }
+  const resolvedMusic = music ? await resolveWorkspaceAsset(music, roots) : null;
+  if (resolvedMusic && resolvedMusic.kind !== "audio") {
+    throw new EditingServiceError("invalid-project", "Auto Reel music workspace media must be an audio file.");
+  }
+  const supporting: AutoReelSupportingInput[] = [];
+  for (const asset of supportingAssets) {
+    const resolved = await resolveWorkspaceAsset(asset, roots);
+    if (resolved.kind !== "image" && resolved.kind !== "video") {
+      throw new EditingServiceError("invalid-project", "Auto Reel supporting workspace media must be video or image files.");
+    }
+    supporting.push({
+      assetId: asset.id,
+      filePath: resolved.absolutePath,
+      fileName: asset.fileName,
+      kind: resolved.kind,
+    });
+  }
+  const result = await runAutoReelRender({
+    inputPath: resolvedMain.absolutePath,
+    source: {
+      fileName: main.fileName,
+      sizeBytes: main.sizeBytes ?? 0,
+      mimeType: main.mimeType ?? "video/mp4",
+    },
+    ...(main.durationMs ? { sourceDurationMs: main.durationMs } : {}),
+    transcript: project.transcript ?? undefined,
+    brief: project.autoReel?.brief ?? "",
+    musicPath: resolvedMusic?.absolutePath ?? null,
+    musicFileName: music?.fileName ?? null,
+    supporting,
+    ffmpegPath: ffmpegPath ?? requireFfmpegPath(),
+    fontsDir: fontsDir ?? defaultFontsDir(),
+    signal,
+    emit,
+    projectName: project.name,
+  });
+  try {
+    await recordProjectRender(projectId, result.record);
+  } catch {
+    // The render itself is saved; a deleted project shouldn't hide it.
+  }
+  return result.record;
+}
+
+async function runUploadedAutoReelRender({
+  project,
+  uploads,
+  ffmpegPath,
+  fontsDir,
+  signal,
+  emit,
+}: {
+  project: StudioProject;
+  uploads: ReadonlyMap<string, UploadedMediaFile>;
+  ffmpegPath?: string;
+  fontsDir?: string;
+  signal: AbortSignal;
+  emit: (event: RenderStreamEvent) => void;
+}): Promise<RenderRecord> {
+  const main = autoReelMainAsset(project);
+  const music = autoReelMusicAsset(project);
+  const supportingAssets = autoReelSupportingAssets(project, main);
+  const requireUpload = (asset: MediaAsset): UploadedMediaFile => {
+    const upload = uploads.get(asset.id);
+    if (!upload) {
+      throw new EditingServiceError(
+        "invalid-project",
+        `Auto Reel references media "${asset.fileName}" but no file was uploaded for it.`,
+      );
+    }
+    return upload;
+  };
+  const mainUpload = requireUpload(main);
+  const musicUpload = music ? requireUpload(music) : null;
+  const supporting: AutoReelSupportingInput[] = supportingAssets.map((asset) => {
+    const upload = requireUpload(asset);
+    return {
+      assetId: asset.id,
+      filePath: upload.filePath,
+      fileName: asset.fileName || upload.fileName,
+      kind: asset.kind as "image" | "video",
+    };
+  });
+  return (
+    await runAutoReelRender({
+      inputPath: mainUpload.filePath,
+      source: {
+        fileName: main.fileName || mainUpload.fileName,
+        sizeBytes: main.sizeBytes ?? mainUpload.sizeBytes,
+        mimeType: main.mimeType ?? mainUpload.mimeType,
+      },
+      ...(main.durationMs ? { sourceDurationMs: main.durationMs } : {}),
+      transcript: project.transcript ?? undefined,
+      brief: project.autoReel?.brief ?? "",
+      musicPath: musicUpload?.filePath ?? null,
+      musicFileName: music?.fileName ?? musicUpload?.fileName ?? null,
+      supporting,
+      ffmpegPath: ffmpegPath ?? requireFfmpegPath(),
+      fontsDir: fontsDir ?? defaultFontsDir(),
+      signal,
+      emit,
+      projectName: project.name,
+    })
+  ).record;
+}
+
 export async function runWorkspaceProjectRender({
   projectId,
   roots,
@@ -71,6 +279,17 @@ export async function runWorkspaceProjectRender({
       "invalid-project",
       `Project ${projectId} is not ready to render. ${validationSummary(validation.issues)}`,
     );
+  }
+  if (project.autoReel?.enabled) {
+    return runWorkspaceAutoReelRender({
+      project,
+      projectId,
+      roots,
+      ffmpegPath,
+      fontsDir,
+      signal,
+      emit,
+    });
   }
   const timeline = getEffectiveTimeline(project);
   if (!timeline) {
@@ -176,6 +395,16 @@ export async function runUploadedProjectRender({
       `The project is not ready to render. ${validationSummary(validation.issues)}`,
     );
   }
+  if (project.autoReel?.enabled) {
+    return runUploadedAutoReelRender({
+      project,
+      uploads,
+      ffmpegPath,
+      fontsDir,
+      signal,
+      emit,
+    });
+  }
   const mediaInputs: RenderMediaInput[] = [];
   for (const [assetId, upload] of uploads) {
     const asset = project.media?.find((entry) => entry.id === assetId);
@@ -202,7 +431,7 @@ export async function runUploadedProjectRender({
 }
 
 export function renderErrorEvent(error: unknown): RenderStreamEvent {
-  if (error instanceof RenderEngineError) {
+  if (error instanceof RenderEngineError || error instanceof AutoReelRenderError) {
     return { type: "error", code: error.code, message: error.message };
   }
   if (error instanceof EditingServiceError) {

@@ -5,6 +5,7 @@ import type {
   LocalRenderStage,
   RenderListResponse,
   RenderStreamEvent,
+  Transcript,
 } from "@/features/rendering/contracts";
 import type { RenderRecord, StudioProject } from "../types";
 
@@ -83,12 +84,22 @@ export interface LocalRenderStartInput {
   project: StudioProject;
 }
 
+export interface AutoReelStartInput {
+  source: File;
+  music?: File | null;
+  supporting?: File[];
+  brief?: string;
+  projectName?: string;
+  transcript?: Transcript | null;
+}
+
 export interface LocalRenderHook {
   renders: RenderRecord[];
   rendersLoading: boolean;
   libraryError: string | null;
   job: RenderJobSnapshot;
   startRender: (input: LocalRenderStartInput) => void;
+  startAutoReel: (input: AutoReelStartInput) => void;
   cancelRender: () => void;
   refreshRenders: () => Promise<void>;
   deleteRender: (id: string) => Promise<boolean>;
@@ -311,6 +322,155 @@ export function useLocalRender(options: LocalRenderOptions = {}): LocalRenderHoo
     })();
   }, []);
 
+  const startAutoReel = useCallback(({ source, music, supporting, brief, projectName, transcript }: AutoReelStartInput) => {
+    if (!source) {
+      setJob({
+        phase: "error",
+        stage: null,
+        message: null,
+        progress: null,
+        error: "Add a raw talking-head video before making a Reel.",
+        render: null,
+      });
+      return;
+    }
+    const previous = abortRef.current;
+    const token = ++jobIdRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    previous?.abort();
+
+    setJob({
+      phase: "running",
+      stage: "preparing",
+      message: "Making your Reel locally…",
+      progress: 0,
+      error: null,
+      render: null,
+    });
+
+    void (async () => {
+      try {
+        const form = new FormData();
+        form.append("source", source, source.name);
+        if (music) form.append("music", music, music.name);
+        for (const file of supporting ?? []) form.append("supporting", file, file.name);
+        if (brief?.trim()) form.append("brief", brief.trim().slice(0, 600));
+        if (projectName?.trim()) form.append("projectName", projectName.trim().slice(0, 64));
+        if (transcript) form.append("transcript", JSON.stringify(transcript));
+
+        let response: Response;
+        try {
+          response = await fetch("/api/auto-reel", {
+            method: "POST",
+            body: form,
+            signal: controller.signal,
+          });
+        } catch (error) {
+          if (token !== jobIdRef.current || isAbortError(error)) return;
+          throw new Error("Could not reach the local Auto Reel engine.");
+        }
+        if (token !== jobIdRef.current) return;
+
+        if (!response.ok) {
+          let message = `Auto Reel failed (${response.status}).`;
+          try {
+            const body = (await response.json()) as { error?: { message?: string } };
+            if (body.error?.message) message = body.error.message;
+          } catch {
+            // Keep status-based fallback.
+          }
+          if (token !== jobIdRef.current) return;
+          setJob({
+            phase: "error",
+            stage: null,
+            message: null,
+            progress: null,
+            error: message,
+            render: null,
+          });
+          return;
+        }
+        if (!response.body) throw new Error("The local Auto Reel engine returned no stream.");
+
+        let terminal = false;
+        for await (const event of readNdjson<RenderStreamEvent>(response.body, controller.signal)) {
+          if (token !== jobIdRef.current) return;
+          if (event.type === "stage") {
+            setJob((current) => ({
+              ...current,
+              phase: "running",
+              stage: event.stage,
+              message: event.message,
+            }));
+            continue;
+          }
+          if (event.type === "progress") {
+            setJob((current) => ({ ...current, progress: event.progress }));
+            continue;
+          }
+          if (event.type === "complete") {
+            terminal = true;
+            setRenders((current) => [
+              event.render,
+              ...current.filter((item) => item.id !== event.render.id),
+            ]);
+            setJob({
+              phase: "complete",
+              stage: "finalizing",
+              message: "Finished Reel saved locally.",
+              progress: 1,
+              error: null,
+              render: event.render,
+            });
+            onCompleteRef.current?.(event.render);
+            return;
+          }
+          if (event.type === "error") {
+            terminal = true;
+            setJob({
+              phase: "error",
+              stage: null,
+              message: null,
+              progress: null,
+              error: event.message,
+              render: null,
+            });
+            return;
+          }
+        }
+        if (token !== jobIdRef.current) return;
+        if (!terminal) {
+          setJob({
+            phase: "error",
+            stage: null,
+            message: null,
+            progress: null,
+            error: "The local Auto Reel stream ended before finishing.",
+            render: null,
+          });
+        }
+      } catch (error) {
+        if (token !== jobIdRef.current || isAbortError(error) || controller.signal.aborted) return;
+        setJob({
+          phase: "error",
+          stage: null,
+          message: null,
+          progress: null,
+          error:
+            error instanceof TypeError
+              ? "Could not reach the local Auto Reel engine."
+              : error instanceof Error
+                ? error.message
+                : "The Auto Reel render failed.",
+          render: null,
+        });
+      } finally {
+        if (abortRef.current === controller) abortRef.current = null;
+      }
+    })();
+  }, []);
+
   const cancelRender = useCallback(() => {
     jobIdRef.current += 1;
     abortRef.current?.abort();
@@ -357,6 +517,7 @@ export function useLocalRender(options: LocalRenderOptions = {}): LocalRenderHoo
     libraryError,
     job,
     startRender,
+    startAutoReel,
     cancelRender,
     refreshRenders,
     deleteRender,

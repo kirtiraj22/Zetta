@@ -25,6 +25,7 @@ import type { RenderStreamEvent, RenderStreamErrorCode } from "@/features/render
 import type { Transcript } from "@/features/rendering/contracts";
 import type { RenderRecord } from "@/features/studio/types";
 import type {
+  AutoReelBeatMap,
   AutoReelInspectionReport,
   AutoReelPlan,
   AutoReelShot,
@@ -213,12 +214,6 @@ const SPEAKER_GRADES: Record<NonNullable<AutoReelShot["speakerGrade"]>, string> 
     "lutrgb=r='11+233*val/255':g='12+224*val/255':b='17+195*val/255',vignette=PI/6",
 };
 
-interface BaseGraphInputs {
-  inputArgs: string[];
-  filterComplex: string;
-  backdropFiles: Map<string, string>;
-}
-
 function transitionDurationMs(shot: AutoReelShot | undefined): number {
   return Math.max(40, shot?.transitionIn?.durationMs ?? 180);
 }
@@ -370,8 +365,8 @@ async function buildBaseGraph({
       `${srcLabels[index]}trim=start=${ffsec(range.sourceStartMs)}:end=${ffsec(range.sourceEndMs)},` +
         `setpts=PTS-STARTPTS,fps=${fps},` +
         `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},` +
-        `setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=0.5,` +
-        `trim=end_frame=${frameCount},setpts=PTS-STARTPTS${label}`,
+        `setsar=1,format=yuv420p,tpad=stop_mode=clone:stop=8,` +
+        `trim=end_frame=${frameCount}${label}`,
     );
   });
   if (ranges.length === 1) {
@@ -385,13 +380,12 @@ async function buildBaseGraph({
   const totalFrames = Math.round((plan.durationMs * fps) / 1000);
   const outroFrames = Math.max(0, totalFrames - prevFrame);
   if (outroFrames > 0) {
-    const freezeSec = ((outroFrames + 12) / fps).toFixed(3);
     chains.push(
-      `[speechV]tpad=stop_mode=clone:stop_duration=${freezeSec},trim=end_frame=${totalFrames},setpts=PTS-STARTPTS[speakerMaster]`,
+      `[speechV]tpad=stop_mode=clone:stop=${outroFrames + 12},trim=end_frame=${totalFrames}[speakerMaster]`,
     );
   } else {
     chains.push(
-      `[speechV]trim=end_frame=${totalFrames},setpts=PTS-STARTPTS[speakerMaster]`,
+      `[speechV]trim=end_frame=${totalFrames}[speakerMaster]`,
     );
   }
 
@@ -418,20 +412,21 @@ async function buildBaseGraph({
     const slackMs = isLast ? 0 : 250;
     const lengthMs = Math.max(120, shot.endMs - shot.startMs);
     const clipLengthMs = isLast ? lengthMs : lengthMs + nextTransitionMs + slackMs;
-    const clipDur = progSec(clipLengthMs);
+    const clipFrames = Math.max(1, Math.round((clipLengthMs * fps) / 1000));
+    const bgFrames = clipFrames + 12;
     const outLabel = `[shot${index}]`;
     clipLabels.push(outLabel);
     const grade = SPEAKER_GRADES[shot.speakerGrade ?? "natural"];
-    const tailPadding =
-      Math.max(320, nextTransitionMs + slackMs + 260) / 1000;
+    const tailFrames =
+      Math.max(12, Math.ceil((Math.max(320, nextTransitionMs + slackMs + 260) * fps) / 1000) + 4);
 
     if (shot.kind === "speaker-full") {
       const src = speakerInputLabel.get(shot.id);
       if (!src) throw new AutoReelRenderError("render-failed", `Missing speaker input for ${shot.id}.`);
       chains.push(
-        `${src}trim=start=${ffsec(shot.startMs)}:end=${ffsec(shot.endMs)},setpts=PTS-STARTPTS,${grade},` +
-          `tpad=stop_mode=clone:stop_duration=${tailPadding.toFixed(3)},` +
-          `trim=duration=${clipDur},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p,setsar=1,settb=AVTB${outLabel}`,
+        `${src}trim=start=${ffsec(shot.startMs)}:end=${ffsec(shot.endMs)},setpts=PTS-STARTPTS,fps=${fps},` +
+          `${grade},format=yuv420p,tpad=stop_mode=clone:stop=${tailFrames},` +
+          `trim=end_frame=${clipFrames},setsar=1,settb=AVTB${outLabel}`,
       );
       return;
     }
@@ -446,18 +441,18 @@ async function buildBaseGraph({
       const rect = shot.speakerRect ?? { x: 554, y: 626, w: 450, h: 800 };
       if (!src) throw new AutoReelRenderError("render-failed", `Missing speaker input for ${shot.id}.`);
       chains.push(
-        `[${bgIndex}:v]trim=duration=${progSec(clipLengthMs + 260)},setpts=PTS-STARTPTS,` +
+        `[${bgIndex}:v]trim=end_frame=${bgFrames},setpts=PTS-STARTPTS,` +
           `scale=${W}:${H}:flags=lanczos,format=yuv420p,setsar=1[bg${index}]`,
       );
       chains.push(
-        `${src}trim=start=${ffsec(shot.startMs)}:end=${ffsec(shot.endMs)},setpts=PTS-STARTPTS,${grade},` +
-          `scale=${rect.w}:${rect.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${rect.w}:${rect.h},` +
-          `setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=${tailPadding.toFixed(3)},` +
-          `trim=duration=${clipDur},setpts=PTS-STARTPTS[card${index}]`,
+        `${src}trim=start=${ffsec(shot.startMs)}:end=${ffsec(shot.endMs)},setpts=PTS-STARTPTS,fps=${fps},` +
+          `${grade},scale=${rect.w}:${rect.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${rect.w}:${rect.h},` +
+          `setsar=1,format=yuv420p,tpad=stop_mode=clone:stop=${tailFrames},` +
+          `trim=end_frame=${clipFrames}[card${index}]`,
       );
       chains.push(
-        `[bg${index}][card${index}]overlay=x=${rect.x}:y=${rect.y}:format=yuv420p:eof_action=repeat,` +
-          `trim=duration=${clipDur},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p,setsar=1,settb=AVTB${outLabel}`,
+        `[bg${index}][card${index}]overlay=x=${rect.x}:y=${rect.y}:format=yuv420:eof_action=repeat,` +
+          `trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p,setsar=1,settb=AVTB${outLabel}`,
       );
       return;
     }
@@ -472,28 +467,45 @@ async function buildBaseGraph({
         ? supportByAssetId.get(shot.supporting.assetId)
         : undefined;
       chains.push(
-        `[${bgIndex}:v]trim=duration=${progSec(clipLengthMs + 260)},setpts=PTS-STARTPTS,` +
+        `[${bgIndex}:v]trim=end_frame=${bgFrames},setpts=PTS-STARTPTS,` +
           `scale=${W}:${H}:flags=lanczos,format=yuv420p,setsar=1[bg${index}]`,
       );
+      // Show the whole supporting frame inside the card, using a blurred
+      // copy of the same frame as a full-bleed matte so portraits are not
+      // cropped through the speaker's face.
+      const matteFilters =
+        `scale=${rect.w}:${rect.h}:force_original_aspect_ratio=increase:force_divisible_by=2:flags=bicubic,` +
+        `crop=${rect.w}:${rect.h},gblur=sigma=28,eq=brightness=-0.10:saturation=0.82`;
+      const fitFilter =
+        `scale=${rect.w}:${rect.h}:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos`;
       if (asset?.kind === "video") {
         const sourceStart = asset.sourceStartMs ?? shot.supporting?.sourceStartMs ?? 0;
         const sourceEnd = sourceStart + lengthMs + 160;
         chains.push(
           `[${supIndex}:v]trim=start=${progSec(sourceStart)}:end=${progSec(sourceEnd)},setpts=PTS-STARTPTS,` +
-            `fps=${fps},scale=${rect.w}:${rect.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${rect.w}:${rect.h},` +
-            `setsar=1,format=yuv420p,tpad=stop_mode=clone:stop_duration=${tailPadding.toFixed(3)},` +
-            `trim=duration=${clipDur},setpts=PTS-STARTPTS[supp${index}]`,
+            `fps=${fps},tpad=stop_mode=clone:stop=${tailFrames},split=2[suppBg${index}][suppFg${index}]`,
+        );
+        chains.push(`[suppBg${index}]${matteFilters}[matte${index}]`);
+        chains.push(`[suppFg${index}]${fitFilter}[suppFit${index}]`);
+        chains.push(
+          `[matte${index}][suppFit${index}]overlay=x=(W-w)/2:y=(H-h)/2:format=auto,` +
+            `format=yuv420p,trim=end_frame=${clipFrames}[supp${index}]`,
         );
       } else {
         chains.push(
-          `[${supIndex}:v]trim=duration=${progSec(clipLengthMs + 260)},setpts=PTS-STARTPTS,` +
-            `scale=${rect.w}:${rect.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${rect.w}:${rect.h},` +
-            `setsar=1,format=yuv420p[supp${index}]`,
+          `[${supIndex}:v]trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,` +
+            `split=2[suppBg${index}][suppFg${index}]`,
+        );
+        chains.push(`[suppBg${index}]${matteFilters}[matte${index}]`);
+        chains.push(`[suppFg${index}]${fitFilter}[suppFit${index}]`);
+        chains.push(
+          `[matte${index}][suppFit${index}]overlay=x=(W-w)/2:y=(H-h)/2:format=auto,` +
+            `format=yuv420p[supp${index}]`,
         );
       }
       chains.push(
-        `[bg${index}][supp${index}]overlay=x=${rect.x}:y=${rect.y}:format=yuv420p:eof_action=repeat,` +
-          `trim=duration=${clipDur},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p,setsar=1,settb=AVTB${outLabel}`,
+        `[bg${index}][supp${index}]overlay=x=${rect.x}:y=${rect.y}:format=yuv420:eof_action=repeat,` +
+          `trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p,setsar=1,settb=AVTB${outLabel}`,
       );
       return;
     }
@@ -501,9 +513,9 @@ async function buildBaseGraph({
     // Full-frame graphic backdrops (chart / stat) — intentional static plate,
     // all movement and meaning is drawn in the ASS motion-graphics layer.
     chains.push(
-      `[${bgIndex}:v]trim=duration=${progSec(clipLengthMs + 260)},setpts=PTS-STARTPTS,` +
+      `[${bgIndex}:v]trim=end_frame=${bgFrames},setpts=PTS-STARTPTS,` +
         `scale=${W}:${H}:flags=lanczos,format=yuv420p,setsar=1,` +
-        `trim=duration=${clipDur},setpts=PTS-STARTPTS,fps=${fps},settb=AVTB${outLabel}`,
+        `trim=end_frame=${clipFrames},setpts=PTS-STARTPTS,fps=${fps},settb=AVTB${outLabel}`,
     );
   });
 
@@ -523,12 +535,9 @@ async function buildBaseGraph({
 
   // ---- 4. Trim to exact plan duration and burn ASS motion graphics ----
   const escapedAss = escapeFilterPath(assPath);
-  const escapedFonts = escapeFilterPath(plan.theme ? path.dirname(assPath) : path.dirname(assPath));
-  void escapedFonts;
-  // fontsDir passed via closure below in buildBaseArgs; the placeholder is
-  // replaced there because this helper only needs the ass file path.
+  // fontsDir is passed by the caller and substituted for the placeholder.
   chains.push(
-    `${current}trim=duration=${progSec(plan.durationMs)},setpts=PTS-STARTPTS,` +
+    `${current}trim=end_frame=${totalFrames},setpts=PTS-STARTPTS,` +
       `ass=filename='${escapedAss}':fontsdir='__FONTS_DIR__',setsar=1,format=yuv420p[vout]`,
   );
 
@@ -585,7 +594,11 @@ function buildAudioGraph({
   chains.push(
     `[voiceNorm]apad,atrim=0:${durationSec},${audioPrep}[voiceFull]`,
   );
-  chains.push("[voiceFull]asplit=2[voice][voiceSC]");
+  if (hasMusic) {
+    chains.push("[voiceFull]asplit=2[voice][voiceSC]");
+  } else {
+    chains.push("[voiceFull]anull[voice]");
+  }
 
   chains.push(
     `[2:a]atrim=0:${durationSec},asetpts=PTS-STARTPTS,${audioPrep},volume=${sfxGain.toFixed(3)}[sfx]`,
@@ -804,7 +817,7 @@ export async function runAutoReelRender(input: AutoReelRenderInput): Promise<Aut
   emit({ type: "progress", progress: 0.15 });
 
   // Supplied music: analyse real beats locally with FFmpeg PCM + shared FFT.
-  let beatMap = null;
+  let beatMap: AutoReelBeatMap | null = null;
   let musicDurationMs: number | null = null;
   if (musicPath) {
     emitStage(
@@ -821,14 +834,21 @@ export async function runAutoReelRender(input: AutoReelRenderInput): Promise<Aut
         kind: "audio",
       });
       musicDurationMs = musicProbe.durationMs;
-      beatMap = await analyzeMusicFile({
-        ffmpegPath,
-        musicPath,
-        workDir: await mkdir(path.join(getTempDir(), `auto-reel-music-${Date.now().toString(36)}`), {
-          recursive: true,
-        }).then((dir) => dir),
-        signal,
-      });
+      const musicWorkDir = path.join(
+        getTempDir(),
+        `auto-reel-music-${Date.now().toString(36)}`,
+      );
+      await mkdir(musicWorkDir, { recursive: true });
+      try {
+        beatMap = await analyzeMusicFile({
+          ffmpegPath,
+          musicPath,
+          workDir: musicWorkDir,
+          signal,
+        });
+      } finally {
+        await rm(musicWorkDir, { recursive: true, force: true }).catch(() => undefined);
+      }
     } catch (error) {
       if (isAbortError(error)) throw new AutoReelRenderError("cancelled", "Render cancelled.");
       throw new AutoReelRenderError(

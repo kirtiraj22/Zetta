@@ -189,4 +189,99 @@ describe("style selection and last render", () => {
     expect(project.lastRender?.id).toBe("r-abc1234567890abc12");
     expect(normalizeProject({ ...DEFAULT_PROJECT, lastRender: { id: "bad" } }).lastRender).toBeNull();
   });
+
+  it("preserves normalized Auto Reel project settings and render summaries", () => {
+    const project = normalizeProject({
+      ...DEFAULT_PROJECT,
+      autoReel: {
+        enabled: true,
+        mainMediaId: "m-video",
+        musicMediaId: "m-audio",
+        supportingMediaIds: ["m-image", "m-image", "bad id"],
+        brief: "  Warm editorial proof  ",
+      },
+    });
+    expect(project.autoReel).toEqual({
+      enabled: true,
+      mainMediaId: "m-video",
+      musicMediaId: "m-audio",
+      supportingMediaIds: ["m-image"],
+      brief: "Warm editorial proof",
+    });
+
+    const summary = {
+      engine: "auto-reel",
+      soundMode: "music+sfx",
+      themeId: "ember",
+      sceneCount: 5,
+      shotCount: 8,
+      musicSupplied: true,
+      bpm: 123,
+      musicSync: true,
+      inspection: {
+        passed: true,
+        attempts: 1,
+        durationMs: 18770,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        videoCodec: "h264",
+        audioCodec: "aac",
+        hasAudio: true,
+        sizeBytes: 1_000_000,
+        checks: [],
+        issues: [],
+        fixesApplied: [],
+        sampledFrames: [],
+        loudness: { meanDb: -16.2, maxDb: -2.1, silenceMs: 0, clipDetected: false },
+        blackSegments: [],
+        decodeOk: true,
+      },
+      narrative: {
+        selected: ["hook", "identity", "growth", "proof", "payoff"],
+        method: "heuristic-transparent",
+        notes: ["Heuristic transcript planning."],
+      },
+      cues: 14,
+    };
+    const record = normalizeRenderRecord({
+      id: "r-abc1234567890abc12",
+      fileName: "auto-reel.mp4",
+      url: "/api/renders/r-abc1234567890abc12/file",
+      styleId: "billboard",
+      styleName: "Auto Reel",
+      createdAt: "2026-12-31T08:00:00.000Z",
+      durationMs: 18770,
+      sourceDurationMs: 25000,
+      width: 1080,
+      height: 1920,
+      fps: 30,
+      sizeBytes: 1_000_000,
+      specHash: "abc1234567890abc12",
+      sourceName: "talk.mp4",
+      projectName: "Auto Reel",
+      autoReel: summary,
+    });
+    expect(record?.autoReel).toEqual(summary);
+    expect(
+      normalizeRenderRecord({
+        id: "r-abc1234567890abc12",
+        fileName: "auto-reel.mp4",
+        url: "/api/renders/r-abc1234567890abc12/file",
+        styleId: "billboard",
+        styleName: "Auto Reel",
+        createdAt: "2026-12-31T08:00:00.000Z",
+        durationMs: 18770,
+        sourceDurationMs: 25000,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        sizeBytes: 1_000_000,
+        specHash: "abc1234567890abc12",
+        sourceName: "talk.mp4",
+        projectName: "Auto Reel",
+        autoReel: { engine: "not-auto-reel" },
+      })?.autoReel,
+    ).toBeUndefined();
+  });
 });
