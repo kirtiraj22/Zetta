@@ -41,6 +41,8 @@ interface SourcePanelProps {
   onRefreshTranscription: () => void;
   styleId: StyleId;
   onSelectStyle: (styleId: StyleId) => void;
+  autoReelBrief?: string;
+  onAutoReelBriefChange?: (value: string) => void;
 }
 
 function SectionHeader({ index, title }: { index: string; title: string }) {
@@ -77,6 +79,8 @@ export function SourcePanel({
   onRefreshTranscription,
   styleId,
   onSelectStyle,
+  autoReelBrief,
+  onAutoReelBriefChange,
 }: SourcePanelProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -296,6 +300,27 @@ export function SourcePanel({
           Files stay on this machine. Multi-source compositions are composed by the local FFmpeg
           engine; browser preview is approximate.
         </p>
+
+        {hasVisual && onAutoReelBriefChange ? (
+          <div className="mt-3 rounded-[12px] border border-line bg-white/60 p-2.5">
+            <label htmlFor="auto-reel-brief" className="block text-[11.5px] font-medium text-ink">
+              Reel direction <span className="font-normal text-muted">(optional)</span>
+            </label>
+            <textarea
+              id="auto-reel-brief"
+              value={autoReelBrief ?? ""}
+              onChange={(event) => onAutoReelBriefChange(event.target.value.slice(0, 600))}
+              rows={2}
+              maxLength={600}
+              placeholder="e.g. Lead with the result, keep it warm and punchy."
+              className="mt-1.5 w-full resize-none rounded-[9px] border border-line bg-paper px-2.5 py-2 text-[11.5px] leading-snug text-ink outline-none transition-colors placeholder:text-faint focus:border-ink/40"
+            />
+            <p className="mt-1.5 text-[10.5px] leading-snug text-muted">
+              Make my Reel uses your first video as the talking head, your first audio file as optional
+              music, and extra images or videos as supporting media.
+            </p>
+          </div>
+        ) : null}
 
         {hasVisual ? (
           <div className="mt-3">

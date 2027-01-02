@@ -51,6 +51,7 @@ export function StudioShell() {
     updateMediaAsset,
     removeMediaAsset,
     clearMedia,
+    setAutoReelConfig,
   } = studio;
   const localVideo = useLocalVideo();
   const playback = usePlayback();
@@ -119,6 +120,7 @@ export function StudioShell() {
     libraryError,
     job: renderJob,
     startRender,
+    startAutoReel,
     cancelRender,
     refreshRenders,
     deleteRender,
@@ -224,6 +226,10 @@ export function StudioShell() {
     : Boolean(project.timeline) || compositionMode
       ? hasVisualMedia && missingFileIds.length === 0 && media.length > 0
       : hasUsableVideo;
+  const hasReelSource = media.some(
+    (asset) => asset.kind === "video" && Boolean(runtimeFiles[asset.id]),
+  ) || Boolean(localVideo.video?.file);
+  const canMakeReel = hasReelSource && !localVideo.isLoading;
   const primaryImageUrl = useMemo(() => {
     if (hasUsableVideo) return null;
     const firstImage = visualMedia.find((asset) => asset.kind === "image");
@@ -558,6 +564,65 @@ export function StudioShell() {
     startRender,
   ]);
 
+  const handleMakeReel = useCallback(() => {
+    if (renderJob.phase === "running") return;
+    const missing = (project.media ?? []).filter((asset) => !runtimeFiles[asset.id]);
+    if (missing.length > 0) {
+      setMediaError(
+        `Re-attach missing local file${missing.length === 1 ? "" : "s"} before making a Reel: ${missing
+          .map((asset) => asset.fileName)
+          .join(", ")}.`,
+      );
+      return;
+    }
+    const assets = project.media ?? [];
+    const sourceAsset = assets.find((asset) => asset.kind === "video" && runtimeFiles[asset.id]);
+    const sourceFile = sourceAsset ? runtimeFiles[sourceAsset.id] : localVideo.video?.file ?? null;
+    if (!sourceFile) {
+      setMediaError("Add a raw talking-head video before making a Reel.");
+      return;
+    }
+    const musicAsset = assets.find((asset) => asset.kind === "audio" && runtimeFiles[asset.id]);
+    const supportingAssets = assets.filter(
+      (asset) =>
+        asset.id !== sourceAsset?.id &&
+        (asset.kind === "image" || asset.kind === "video") &&
+        runtimeFiles[asset.id],
+    );
+    const musicFile = musicAsset ? runtimeFiles[musicAsset.id] : null;
+    const supportingFiles = supportingAssets.map((asset) => runtimeFiles[asset.id]);
+    const brief = project.autoReel?.brief ?? "";
+    setAutoReelConfig({
+      enabled: true,
+      brief,
+      ...(sourceAsset ? { mainMediaId: sourceAsset.id } : {}),
+      ...(musicAsset ? { musicMediaId: musicAsset.id } : {}),
+      ...(supportingAssets.length > 0
+        ? { supportingMediaIds: supportingAssets.map((asset) => asset.id) }
+        : { supportingMediaIds: [] }),
+    });
+    setMediaError(null);
+    setShowResult(false);
+    startAutoReel({
+      source: sourceFile,
+      music: musicFile,
+      supporting: supportingFiles,
+      brief,
+      projectName: project.name,
+      transcript: project.transcript,
+    });
+  }, [
+    localVideo.video,
+    project.autoReel?.brief,
+    project.media,
+    project.name,
+    project.transcript,
+    renderJob.phase,
+    runtimeFiles,
+    setAutoReelConfig,
+    startAutoReel,
+  ]);
+
   const handleOpenRender = useCallback(
     (record: RenderRecord) => {
       setLastRender(record);
@@ -616,6 +681,8 @@ export function StudioShell() {
         onNameChange={studio.setName}
         onGenerate={handleGenerate}
         canGenerate={canGenerate}
+        onMakeReel={handleMakeReel}
+        canMakeReel={canMakeReel}
         rendering={renderJob.phase === "running"}
       />
 
@@ -647,6 +714,8 @@ export function StudioShell() {
             }}
             styleId={project.styleId}
             onSelectStyle={handleStyleSelect}
+            autoReelBrief={project.autoReel?.brief ?? ""}
+            onAutoReelBriefChange={(value) => setAutoReelConfig({ brief: value })}
           />
         </aside>
 

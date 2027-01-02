@@ -15,6 +15,8 @@ interface StudioTopbarProps {
   onNameChange: (name: string) => void;
   onGenerate: () => void;
   canGenerate: boolean;
+  onMakeReel: () => void;
+  canMakeReel: boolean;
   rendering: boolean;
 }
 
@@ -26,6 +28,8 @@ export function StudioTopbar({
   onNameChange,
   onGenerate,
   canGenerate,
+  onMakeReel,
+  canMakeReel,
   rendering,
 }: StudioTopbarProps) {
   const styleName = isStyleId(styleId) ? getStyleManifest(styleId).name : "Style";
@@ -80,6 +84,26 @@ export function StudioTopbar({
           >
             Site
           </Link>
+          <button
+            type="button"
+            onClick={onMakeReel}
+            disabled={!canMakeReel || rendering}
+            title={
+              rendering
+                ? "Rendering on this machine…"
+                : canMakeReel
+                  ? "Turn this talking-head clip into a designed 1080×1920 Reel"
+                  : "Import a talking-head video first"
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-ink/15 bg-white/85 px-3.5 text-[12.5px] font-semibold text-ink shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] transition-colors hover:bg-white active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {rendering ? (
+              <LoaderCircle className="size-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="size-3.5" />
+            )}
+            {rendering ? "Working…" : "Make my Reel"}
+          </button>
           <button
             type="button"
             onClick={onGenerate}
